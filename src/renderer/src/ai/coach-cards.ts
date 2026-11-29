@@ -75,6 +75,9 @@ export function cardsFor(calls: readonly AiToolCall[], now = Date.now()): ChatCa
     } else if (call.name === DRAFT_PLAN || call.name === REVISE_PLAN) {
       const r = call.name === DRAFT_PLAN ? startDraft(call.input, now) : startRevision(call.input, now)
       cards.push('error' in r ? { kind: 'problem', text: r.error } : { kind: 'plan', id: r.id })
+    } else {
+      // a local model's tool block that couldn't be read (UNREADABLE_CALL), often cut off part way
+      cards.push({ kind: 'problem', text: "The coach's tool call couldn't be read: it may have been cut off." })
     }
   }
   return cards

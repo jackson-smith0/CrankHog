@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { COACH_TOOLS, toolJsonSchema } from './coach-tools'
-import { extractToolCalls, textToolsPrompt, ToolBlockFilter } from './text-tools'
+import { extractToolCalls, textToolsPrompt, ToolBlockFilter, UNREADABLE_CALL } from './text-tools'
 
 const call = { tool: 'propose_changes', input: { summary: 'Rest', actions: [{ type: 'days_off', kind: 'rest', from: '2026-11-20', to: '2026-11-20' }] } }
 
@@ -36,11 +36,16 @@ describe('extractToolCalls', () => {
     expect(extractToolCalls(json, COACH_TOOLS)).toEqual({ text: 'Here.', calls: [{ name: 'draft_plan', input: { name: 'Plan' } }] })
   })
 
-  it('leaves other code alone, and drops a tool block it cannot read', () => {
+  it('leaves other code alone, and hands on a tool block it cannot read as one, never dropping it unsaid', () => {
     const code = 'Steps:\n```\n- 10m 60%\n```\n```json\n{"a":1}\n```'
     expect(extractToolCalls(code, COACH_TOOLS)).toEqual({ text: code, calls: [] })
-    expect(extractToolCalls('Hi\n```crankhog-tool\n{nope\n```', COACH_TOOLS)).toEqual({ text: 'Hi', calls: [] })
-    expect(extractToolCalls(`\`\`\`crankhog-tool\n{"tool":"rm_rf","input":{}}\n\`\`\``, COACH_TOOLS).calls).toEqual([])
+    expect(extractToolCalls('Hi\n```crankhog-tool\n{nope\n```', COACH_TOOLS)).toEqual({ text: 'Hi', calls: [{ name: UNREADABLE_CALL, input: '{nope' }] })
+    expect(extractToolCalls(`\`\`\`crankhog-tool\n{"tool":"rm_rf","input":{}}\n\`\`\``, COACH_TOOLS).calls.map((c) => c.name)).toEqual([UNREADABLE_CALL])
+    // a reply cut off in the middle of its call
+    expect(extractToolCalls('Here it is.\n```crankhog-tool\n{"tool":"propose_changes","input":{"summary":"Ea', COACH_TOOLS)).toEqual({
+      text: 'Here it is.',
+      calls: [{ name: UNREADABLE_CALL, input: '{"tool":"propose_changes","input":{"summary":"Ea' }],
+    })
   })
 })
 

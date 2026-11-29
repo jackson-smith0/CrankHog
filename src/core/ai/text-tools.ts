@@ -49,10 +49,15 @@ function safeParse(s: string): unknown {
   }
 }
 
+/** The name a crankhog-tool block's call gets when it can't be read (cut off, not JSON, or no such tool), so the rider hears why there's no card. */
+export const UNREADABLE_CALL = 'unreadable_tool_call'
+
 /**
  * The reply without its tool blocks, and the calls they held. A crankhog-tool
  * block counts wherever it is (an unclosed one runs to the end); so does a
- * json block holding a call to one of the tools, which models write too.
+ * json block holding a call to one of the tools, which models write too. A
+ * crankhog-tool block that can't be read is still taken out, as an
+ * UNREADABLE_CALL, never dropped without a word.
  */
 export function extractToolCalls(text: string, tools: readonly AiTool[]): { text: string; calls: AiToolCall[] } {
   const calls: AiToolCall[] = []
@@ -60,7 +65,11 @@ export function extractToolCalls(text: string, tools: readonly AiTool[]): { text
   const kept = text.replace(fence, (block, lang: string | undefined, body: string) => {
     if (lang !== TOOL_FENCE && lang !== 'json') return block
     const call = callOf(body.trim(), tools)
-    if (!call) return lang === TOOL_FENCE ? '' : block
+    if (!call) {
+      if (lang !== TOOL_FENCE) return block
+      calls.push({ name: UNREADABLE_CALL, input: body.trim() })
+      return ''
+    }
     calls.push(call)
     return ''
   })

@@ -59,9 +59,24 @@ const BRIEF = {
   athlete: 'Runs 20 km a week, rides twice, swims once in a 25 m pool.',
 }
 
+/** The rider's last question, for answering CrankHog when it asks for a call a reply only talked about. */
+let lastQuestion = ''
+
 /** The coach's side of the conversation, by what the rider asked. */
 function chatReply(user: string): string {
+  // CrankHog asking for the call a reply talked of: one coach makes it, the other still won't
+  if (user.startsWith('[App] Your reply talks about a card')) {
+    if (lastQuestion.startsWith('Easy spin today'))
+      return `Fine.${tool('propose_changes', { summary: 'Easy spin today', actions: [{ type: 'add_session', date: ahead(0), sport: 'bike', name: 'Easy spin', minutes: 45, effort: 'easy' }] })}`
+    return 'no card'
+  }
   const q = user.slice(user.lastIndexOf('Question: ') + 'Question: '.length)
+  lastQuestion = q
+  // talks of a card and calls nothing, as models sometimes do
+  if (q.startsWith('Easy spin today')) return "I'm proposing an easy spin today. Open the card and hit Apply."
+  if (q.startsWith('Rest day tomorrow')) return 'Card is coming now. Apply it and tomorrow is off.'
+  // a local model cut off in the middle of its call
+  if (q.startsWith('Swap my week')) return 'Here it is.\n```crankhog-tool\n{"tool":"propose_changes","input":{"summary":"Swap'
   if (q.startsWith('Squash tomorrow'))
     return `Squash it is. Try not to hurt yourself.${tool('propose_changes', { summary: 'Squash tomorrow', actions: [{ type: 'add_session', date: ahead(1), sport: 'other', name: 'Squash', minutes: 60, effort: 'hard' }] })}`
   if (q.startsWith('Move squash')) {
@@ -158,12 +173,12 @@ function rows<T>(page: Page, store: string): Promise<T[]> {
   )
 }
 
-/** Sends a message and waits for the coach to finish answering. */
-async function ask(page: Page, text: string) {
+/** Sends a message and waits for the coach to finish answering, in `calls` chat requests (two when CrankHog has to ask for a card). */
+async function ask(page: Page, text: string, calls = 1) {
   const before = chats.length
   await page.getByLabel('Message the coach').fill(text)
   await page.getByRole('button', { name: 'Send' }).click()
-  await expect.poll(() => chats.length).toBe(before + 1)
+  await expect.poll(() => chats.length).toBe(before + calls)
   await expect(page.getByRole('button', { name: 'Stop' })).toHaveCount(0)
   await expect(page.getByLabel('Message the coach')).toBeFocused()
 }
@@ -206,6 +221,37 @@ test('the coach proposes changes, the rider applies them, and undo puts things b
   await move.getByTestId('coach-change-undo').click()
   await expect(move.getByTestId('coach-change-status')).toHaveText('Undone: everything is as it was')
   expect((await rows<{ date: string }>(page, 'schedule')).map((e) => e.date)).toEqual([ahead(1)])
+  await expect(page.getByText('Something went wrong')).toHaveCount(0)
+})
+
+test('a reply that talks of a card it never made gets its card, or the coach hears there was none', async () => {
+  const { page } = ctx
+  await toCoach(page)
+
+  // the coach says there's a card and calls nothing: CrankHog asks it once for the call, and the card turns up under the reply
+  await ask(page, 'Easy spin today, 45 minutes', 2)
+  expect(chats.at(-1)!.user).toContain('made no tool call')
+  await expect(page.getByText("I'm proposing an easy spin today. Open the card and hit Apply.")).toBeVisible()
+  const card = page.getByTestId('coach-changes').last()
+  await expect(card.getByTestId('coach-change-line')).toHaveText([/^Plan Easy spin, 45 min easy, on /])
+  // the coach's answer to CrankHog never reaches the rider
+  await expect(page.getByText('Fine.', { exact: true })).toHaveCount(0)
+  await expect(page.getByTestId('coach-card-fixing')).toHaveCount(0)
+
+  // a coach that still won't make the call: no card, and the next message tells it so
+  const cardsBefore = await page.getByTestId('coach-changes').count()
+  await ask(page, 'Rest day tomorrow', 2)
+  await expect(page.getByText('Card is coming now. Apply it and tomorrow is off.')).toBeVisible()
+  await expect(page.getByTestId('coach-changes')).toHaveCount(cardsBefore)
+  await expect(page.getByText('no card', { exact: true })).toHaveCount(0)
+  await ask(page, 'Where is it?')
+  expect(chats.at(-1)!.user).toContain('[App] Your last reply made no tool call, so the rider saw no card from it')
+
+  // a tool call cut off part way is a problem card that says so, not silence
+  await ask(page, 'Swap my week around')
+  await expect(page.getByText('Here it is.')).toBeVisible()
+  await expect(page.getByTestId('coach-card-problem').last()).toContainText("The coach's tool call couldn't be read")
+  await expect(page.getByText('crankhog-tool')).toHaveCount(0)
   await expect(page.getByText('Something went wrong')).toHaveCount(0)
 })
 
