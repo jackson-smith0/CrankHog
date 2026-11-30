@@ -18,6 +18,15 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
   {
+    version: '1.4.1',
+    title: "When the coach says it's proposing a change, the card now shows up.",
+    points: [
+      "If the coach mentions a card it didn't make, CrankHog asks for it again and puts it under that reply.",
+      "If the card still doesn't come, your next message tells the coach, so it stops asking you to apply a card that isn't there.",
+      'With a local model, a change that was cut off shows a card saying so instead of disappearing.',
+    ],
+  },
+  {
     version: '1.4.0',
     title: 'Claude can use CrankHog, journeys ride on a real map, and you can ride with others.',
     points: [
