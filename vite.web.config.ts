@@ -33,6 +33,11 @@ function installable(): Plugin {
   }
 }
 
+// The cloud project for the web and iPhone builds, where the page itself talks
+// to Supabase (platform/web-shim.ts). The publishable key is public by design.
+const cloud =
+  process.env.CRANKHOG_SUPABASE_URL && process.env.CRANKHOG_SUPABASE_KEY ? { url: process.env.CRANKHOG_SUPABASE_URL, key: process.env.CRANKHOG_SUPABASE_KEY } : null
+
 export default defineConfig({
   root: resolve(__dirname, 'src/renderer'),
   base: process.env.CRANKHOG_WEB_BASE ?? '/',
@@ -42,9 +47,10 @@ export default defineConfig({
       '@core': resolve(__dirname, 'src/core'),
       '@shared': resolve(__dirname, 'src/shared'),
       '@renderer': resolve(__dirname, 'src/renderer/src'),
+      '@cloud': resolve(__dirname, 'src/cloud'),
     },
   },
-  define: { __CRANKHOG_WEB__: 'true', __CRANKHOG_VERSION__: JSON.stringify(pkg.version) },
+  define: { __CRANKHOG_WEB__: 'true', __CRANKHOG_VERSION__: JSON.stringify(pkg.version), __CRANKHOG_CLOUD__: JSON.stringify(cloud) },
   plugins: [react(), tailwindcss(), installable()],
   server: { port: 5198, strictPort: true },
   build: {

@@ -78,6 +78,9 @@ jobs:
           # Empty on pull requests from forks: those builds use the rider's own app.
           CRANKHOG_GOOGLE_CLIENT_ID: ${{ secrets.CRANKHOG_GOOGLE_CLIENT_ID }}
           CRANKHOG_GOOGLE_CLIENT_SECRET: ${{ secrets.CRANKHOG_GOOGLE_CLIENT_SECRET }}
+          # CrankHog's cloud project for sync (src/main/cloud/config.ts). Empty: no Account tab.
+          CRANKHOG_SUPABASE_URL: ${{ secrets.CRANKHOG_SUPABASE_URL }}
+          CRANKHOG_SUPABASE_KEY: ${{ secrets.CRANKHOG_SUPABASE_KEY }}
       - run: npx playwright test
       - run: npx electron-builder --mac --publish never
       - name: Self-test the packaged app

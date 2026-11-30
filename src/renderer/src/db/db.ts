@@ -12,6 +12,7 @@ import { adoptLegacyPlanWorkouts } from './legacy-plan'
 import type { SessionWorkout } from '@core/multisport/model'
 import { groupOfFitSport, type SportGroup } from '@core/sport/group'
 import type { Effort } from '@core/sport/load'
+import type { SyncEntry } from '@core/cloud/plan'
 
 export interface StoredWorkout {
   id: string
@@ -108,6 +109,17 @@ export interface KvEntry {
   value: unknown
 }
 
+/**
+ * Cloud sync's memory of each record as it last synced (src/core/cloud/plan.ts),
+ * plus a few '#'-kinded rows of its own (the pull cursor, the account). Never
+ * synced and never in a backup: it describes this device's copy only.
+ */
+export type SyncStateRow = SyncEntry & {
+  /** Files only (the iPhone's Documents): size and modified time, so unchanged files aren't read again. */
+  size?: number
+  mtimeMs?: number
+}
+
 export class CrankHogDb extends Dexie {
   rides!: EntityTable<RideSummary, 'id'>
   rideStreams!: EntityTable<RideStreams, 'rideId'>
@@ -123,6 +135,7 @@ export class CrankHogDb extends Dexie {
   activities!: EntityTable<OtherActivity, 'id'>
   dayMarks!: EntityTable<DayMark, 'id'>
   sessionWorkouts!: EntityTable<SessionWorkout, 'id'>
+  syncState!: EntityTable<SyncStateRow, 'id'>
 
   // The database name keeps the old brand for the same reason the app://
   // origin does (app-protocol.ts): renaming it would orphan every ride ever
@@ -177,6 +190,10 @@ export class CrankHogDb extends Dexie {
             Object.assign(a, completeActivity(a))
           })
       })
+    // v7: cloud sync's state (src/renderer/src/cloud). Added alongside; nothing else changes.
+    this.version(7).stores({
+      syncState: 'id, kind',
+    })
   }
 }
 

@@ -1,0 +1,110 @@
+# Cloud sync
+
+A rider signs in under **Settings → Account** with their email and a 6-digit code. From then on everything CrankHog keeps on that device goes to their account, and comes down on every other device they sign in on:
+
+- rides and their second-by-second recordings;
+- workouts, plans, the calendar, other sports, events and days off;
+- FTP and profile history, routes, journeys;
+- the coach chat, custom coaches, and the rider's name and photo;
+- settings;
+- on a Mac, also every key and token (Strava, Google, intervals.icu, AI providers) and the files in `~/Documents/CrankHog` (FIT files, ride pictures).
+
+Nothing local changes. The app still reads and writes its own database, works signed out and offline, and a device that signs out keeps everything.
+
+## How it works
+
+| Piece | Where |
+|---|---|
+| Schema, row-level security, Vault functions, the new-rider email | `supabase/migrations/` |
+| The only Supabase client | `src/cloud/api.ts` |
+| What to push and pull, conflicts, held deletes (pure) | `src/core/cloud/` |
+| The page's database and settings | `src/renderer/src/cloud/` |
+| Keys, tokens and files (Mac) | `src/main/cloud/` |
+| Sign-in on the web and iPhone, the iPhone's files | `src/renderer/src/platform/web-cloud.ts`, `src/renderer/src/cloud/phone-files.ts` |
+| Rider settings vs device settings | `src/shared/settings-sync.ts` |
+
+- **Records.** Everything is a row in one `records` table: a kind (`db:rides`, `settings`, `secret`, `file`…), a key, and either JSON, a pointer to a gzipped blob in the private `crankhog` Storage bucket, or (for secrets) nothing.
+- **Revs and pulls.** Each write gets the next number from the rider's own counter, in commit order, so a device pulls `rev > cursor` and never misses one.
+- **Conflicts.** The later change wins: the server refuses an older one, and the device takes the newer one when it pulls.
+- **Finding changes.** A device spots its own changes by comparing each row's hash with the one it had when it last synced, so no save code knows about sync.
+- **Safety.** A device that has never synced can't delete anything. If more than a quarter of something disappears at once, sync stops and asks the rider in Settings → Account.
+- **Secrets.** Keys and tokens are stored in Supabase Vault, encrypted in their own column. They don't show in the dashboard's table view or in a database dump, and only the rider's own session can read them back. The project owner could still decrypt them with SQL, the same as TrainerRoad or Zwift can with your Strava token.
+- **On the Mac,** main holds the session (in the Keychain-encrypted secret store), so the page never sees a token.
+
+## Free tier: what fits
+
+Measured on Ray's Mac: about 30 KB in the database per ride, and about 0.6 MB in Storage per ride (recording ~100–150 KB per hour, FIT ~100 KB, two ride pictures ~380 KB).
+
+| | Free limit | 10 riders × 4 rides a week |
+|---|---|---|
+| Database | 500 MB | ~60 MB a year |
+| Storage | 1 GB | **~1.2 GB a year: full in about 10 months** |
+| Egress | 5 GB a month | a few MB a month |
+
+When Storage fills, uploads fail and the Account tab shows the error. Nothing on any device is lost. Pro ($25 a month) gives 100 GB.
+
+A free project pauses after a week with no requests. Riders see "Couldn't reach the cloud… the Supabase project may be paused" until it's restored from the dashboard. Free projects have no backups, but every device keeps a full copy.
+
+## Setting it up (Ray, once)
+
+1. **Supabase project.** Create a free project at supabase.com.
+   - **Authentication → Sign In / Providers → Email:** turn on email sign-up and **Confirm email**.
+   - **Authentication → Emails → SMTP Settings:** see step 3. Supabase's own sender only reaches the project's team, two emails an hour.
+2. **Resend.** Make an account at resend.com and verify `crankhog.app` under Domains (it gives you DNS records to add). Make an API key.
+3. **Custom SMTP** in Supabase:
+   - host `smtp.resend.com`, port `465`, user `resend`, password: the Resend API key;
+   - sender `riders@crankhog.app`, name `CrankHog`.
+4. **Email templates.** In Authentication → Emails, paste `supabase/templates/otp.html` into both **Confirm signup** and **Magic Link**, with the subject `Your CrankHog code`. The app signs in with the code; there are no links.
+5. **The schema.** Either paste `supabase/migrations/*_cloud_sync.sql` into the SQL editor and run it, or:
+
+   ```bash
+   npx supabase@3.4.0 link --project-ref <project-ref>
+   ```
+
+   ```bash
+   npx supabase@3.4.0 db push
+   ```
+
+6. **Your new-rider email.** In the SQL editor, put your Resend key and your own address into Vault (never into the repo):
+
+   ```sql
+   select vault.create_secret('<Resend API key>', 'notify.resend_key');
+   select vault.create_secret('<your email>', 'notify.to');
+   ```
+
+   Each rider's first code sends you "New CrankHog rider: <email>", with the running total.
+7. **The project in builds.** From **Project Settings → API**, take the project URL and the publishable key. The key is public by design: row-level security and Vault do the guarding.
+   - Signed releases read them from the keychain:
+
+     ```bash
+     security add-generic-password -U -s crankhog-supabase -a url -w
+     ```
+
+     ```bash
+     security add-generic-password -U -s crankhog-supabase -a key -w
+     ```
+
+   - CI (the Mac build and the GitHub Pages web app): add repository secrets `CRANKHOG_SUPABASE_URL` and `CRANKHOG_SUPABASE_KEY`.
+   - The iPhone build: export both variables before `npm run ios:release`.
+
+   A build without them has no Account tab and works exactly as before.
+
+## Developing and testing
+
+Tests never touch the hosted project. The regular suite uses fakes; the live checks need a local stack in Docker:
+
+```bash
+npx supabase@3.4.0 start -x studio,edge-runtime,logflare,vector,supavisor,imgproxy,realtime,postgres-meta
+```
+
+```bash
+CRANKHOG_LIVE_SUPABASE=1 npx vitest run src/cloud/live.test.ts
+```
+
+```bash
+npm run build && CRANKHOG_LIVE_SUPABASE=1 npx playwright test tests/e2e/cloud-live.spec.ts
+```
+
+The page engine's live check (`src/renderer/src/cloud/live.test.ts`) takes `VITE_CRANKHOG_LIVE_SUPABASE=1`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_KEY` and `VITE_MAILPIT_URL`.
+
+To run the app against the local stack, use `CRANKHOG_CLOUD_URL` and `CRANKHOG_CLOUD_KEY` for `npm run dev`, or `CRANKHOG_SUPABASE_URL` and `CRANKHOG_SUPABASE_KEY` for `npm run dev:web`. Codes land in the local mail catcher at http://127.0.0.1:54324.

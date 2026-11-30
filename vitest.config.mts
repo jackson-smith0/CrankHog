@@ -9,6 +9,7 @@ export default defineConfig({
       '@core': r('./src/core'),
       '@shared': r('./src/shared'),
       '@renderer': r('./src/renderer/src'),
+      '@cloud': r('./src/cloud'),
     },
   },
   define: { __CRANKHOG_WEB__: 'false', __CRANKHOG_VERSION__: JSON.stringify('0.0.0-test') },
@@ -27,7 +28,7 @@ export default defineConfig({
         test: {
           name: 'main',
           environment: 'node',
-          include: ['src/main/**/*.test.ts'],
+          include: ['src/main/**/*.test.ts', 'src/cloud/**/*.test.ts'],
         },
       },
       {

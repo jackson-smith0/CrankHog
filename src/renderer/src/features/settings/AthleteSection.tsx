@@ -204,7 +204,7 @@ function ProfileSection() {
     }
   }
   return (
-    <Section title="You" description={`Optional. Your name and a photo put your own face on your rider: on the ride-along bike and lapping the velodrome on Home. They stay on ${THIS_DEVICE}.`}>
+    <Section title="You" description={`Optional. Your name and a photo put your own face on your rider: on the ride-along bike and lapping the velodrome on Home. They stay on ${THIS_DEVICE}, and in your CrankHog account when you sign in to one. They never go to an AI.`}>
       <Field label="Name">
         <Input
           value={name}

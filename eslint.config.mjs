@@ -12,6 +12,7 @@ const reactRefresh = reactRefreshModule.default ?? reactRefreshModule
 //   src/shared    pure contracts shared by main/preload/renderer
 //   src/main      Electron main process (Node)
 //   src/renderer  React UI (browser), talks to main only via window.crankhog
+//   src/cloud     the Supabase client, shared by main (Mac) and the page (web, iPhone)
 const NODE_BUILTINS = [
   'node:*', 'fs', 'fs/*', 'path', 'os', 'child_process', 'crypto', 'http', 'https', 'net',
   'url', 'util', 'stream', 'events', 'worker_threads', 'zlib', 'dgram', 'dns', 'tls',
@@ -63,6 +64,19 @@ export default defineConfig(
           message: 'The renderer must not import Node or Electron. Call main through window.crankhog.',
         }],
       }],
+    },
+  },
+  {
+    files: ['src/cloud/**/*.ts'],
+    ignores: ['**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [{
+          group: ['electron', 'electron/*', 'react', 'react-dom', 'react/*', 'dexie', '@renderer/*', '@main/*', ...NODE_BUILTINS],
+          message: 'src/cloud runs in main and in the page: no Node, Electron, React or Dexie.',
+        }],
+      }],
+      'no-restricted-globals': ['error', 'window', 'document', 'localStorage', 'sessionStorage', 'indexedDB', 'process', 'require', 'Buffer', '__dirname', '__filename'],
     },
   },
   {

@@ -254,7 +254,7 @@ Apple doesn't let any iPhone browser use Bluetooth devices, so the iPhone app ca
 
 **Good to know**
 
-- The phone app keeps its rides in that phone's browser, separate from the Mac app. Use **Settings → Data & backup** to move a backup zip between them.
+- The phone app keeps its rides in that phone's browser, separate from the Mac app. Sign in to your account (**Settings → Account**) on both and they sync; or use **Settings → Data & backup** to move a backup zip between them.
 - AI coaching, Google Calendar and Strava upload need the Mac app, because they keep their keys and tokens on the Mac. On the phone, the coaches use their built-in lines, and a plan document comes in through the template.
 - It updates itself: the next time it opens online, it loads the latest version.
 
@@ -324,7 +324,9 @@ Keys are encrypted with your macOS Keychain and never reach the app's UI process
 
 ## Your data
 
-Everything stays on this Mac. Rides live in the app's database, plus a FIT file per ride in `~/Documents/CrankHog/Rides`; you can change that folder, for example to one in iCloud Drive for free sync. **Settings → Data & backup** saves or restores a full backup zip, or scans the FIT folder to rebuild your history on a new Mac. Nothing leaves the machine unless you connect Strava, intervals.icu or Google Calendar, turn on an AI provider, let Claude use CrankHog, ride a journey on the real map (which fetches map tiles for the place on screen), or send a bug report. Google Calendar gets only the name, day and description of each planned session. Your AI provider gets what's listed under [What the AI sees](#connecting-services-all-optional), and never your name or anything from Strava. The update check asks GitHub for the newest release and sends no data of yours.
+**Your account (optional).** Sign in under **Settings → Account** with your email and a 6-digit code (no password, no approval) and everything CrankHog keeps goes to your own account, and onto every Mac, iPhone or browser you sign in on: rides and their recordings, workouts, plans, the calendar, settings, and on a Mac your keys and tokens (encrypted in Supabase Vault) and the files in `~/Documents/CrankHog`. CrankHog works exactly the same signed out, offline or signed in; a device that signs out keeps everything. How it works and what it costs to host: [docs/CLOUD.md](docs/CLOUD.md).
+
+Without an account, everything stays on this Mac. Rides live in the app's database, plus a FIT file per ride in `~/Documents/CrankHog/Rides`; you can change that folder, for example to one in iCloud Drive for free sync. **Settings → Data & backup** saves or restores a full backup zip, or scans the FIT folder to rebuild your history on a new Mac. Nothing leaves the machine unless you sign in to your account, connect Strava, intervals.icu or Google Calendar, turn on an AI provider, let Claude use CrankHog, ride a journey on the real map (which fetches map tiles for the place on screen), or send a bug report. Google Calendar gets only the name, day and description of each planned session. Your AI provider gets what's listed under [What the AI sees](#connecting-services-all-optional), and never your name or anything from Strava. The update check asks GitHub for the newest release and sends no data of yours.
 
 ## Reporting a bug
 

@@ -8,6 +8,7 @@ const alias = {
   '@core': resolve(__dirname, 'src/core'),
   '@shared': resolve(__dirname, 'src/shared'),
   '@renderer': resolve(__dirname, 'src/renderer/src'),
+  '@cloud': resolve(__dirname, 'src/cloud'),
 }
 
 // CrankHog's own Google app (src/main/integrations/google-app.ts), from CI
@@ -17,10 +18,15 @@ const googleApp =
     ? { clientId: process.env.CRANKHOG_GOOGLE_CLIENT_ID, clientSecret: process.env.CRANKHOG_GOOGLE_CLIENT_SECRET }
     : null
 
+// CrankHog's cloud project (src/main/cloud/config.ts): its URL and publishable
+// key, from CI secrets or the release keychain. Without them, no Account tab.
+const cloud =
+  process.env.CRANKHOG_SUPABASE_URL && process.env.CRANKHOG_SUPABASE_KEY ? { url: process.env.CRANKHOG_SUPABASE_URL, key: process.env.CRANKHOG_SUPABASE_KEY } : null
+
 export default defineConfig({
   main: {
     resolve: { alias },
-    define: { __CRANKHOG_GOOGLE_APP__: JSON.stringify(googleApp) },
+    define: { __CRANKHOG_GOOGLE_APP__: JSON.stringify(googleApp), __CRANKHOG_CLOUD__: JSON.stringify(cloud) },
     build: {
       // Bundle main-process dependencies so the packaged app needs no
       // node_modules at all (electron-builder.yml excludes them). Native or

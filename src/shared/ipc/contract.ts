@@ -145,6 +145,48 @@ const LocalDay = z
     return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d
   }, 'Not a real day')
 
+/** Cloud sync (src/core/cloud, src/cloud). The page sends and fetches only 'data' records; keys, tokens and files stay with main. */
+const CloudKind = z.string().min(1).max(100).regex(/^[a-zA-Z0-9:._-]+$/)
+const CloudKey = z.string().min(1).max(1000)
+const BlobPath = z.string().min(1).max(1100).regex(/^(?!files\/)(?!.*\.\.)[A-Za-z0-9:._/-]+$/)
+export const CloudRecordSchema = z.object({
+  scope: z.enum(['data', 'secrets', 'files']),
+  kind: CloudKind,
+  key: CloudKey,
+  data: z.unknown(),
+  blobPath: z.string().max(1100).nullable(),
+  deleted: z.boolean(),
+  hash: z.string().max(64).nullable(),
+  changedAt: z.number(),
+  deviceId: z.string().min(1).max(64),
+  rev: z.number(),
+})
+const DataPushSchema = z.object({
+  scope: z.literal('data'),
+  kind: CloudKind.refine((k) => k === 'settings' || k === 'device' || k.startsWith('db:'), 'not a data kind'),
+  key: CloudKey,
+  data: z.unknown(),
+  blobPath: BlobPath.nullable(),
+  deleted: z.boolean(),
+  hash: z.string().max(64).nullable(),
+  changedAt: z.number(),
+  deviceId: z.string().min(1).max(64),
+})
+export const CloudStatusSchema = z.object({
+  /** This build carries a cloud project (its URL and publishable key). */
+  available: z.boolean(),
+  signedIn: z.boolean(),
+  email: z.string().nullable(),
+  /** Main's own pass on the Mac: keys and tokens, files, the upload outbox. */
+  syncing: z.boolean(),
+  lastSyncAt: z.number().nullable(),
+  lastError: z.string().nullable(),
+  /** Deletes main held back: too many at once (a moved folder, say). The rider lets them through or brings the files back. */
+  held: z.array(z.object({ kind: z.string(), count: z.number(), of: z.number() })),
+})
+export type CloudStatus = z.infer<typeof CloudStatusSchema>
+const CloudResult = z.object({ ok: z.boolean(), error: z.string().optional(), code: z.string().optional() })
+
 export const invoke = {
   'app.ping': {
     req: z.object({ msg: z.string().max(200) }),
@@ -423,6 +465,22 @@ export const invoke = {
     res: GroupRideStateSchema,
   },
   'groupRide.status': { req: Empty, res: GroupRideStateSchema },
+  'cloud.status': { req: Empty, res: CloudStatusSchema },
+  /** Emails a 6-digit code; signs a new rider up with no approval. */
+  'cloud.sendCode': { req: z.object({ email: z.string().email().max(320) }), res: CloudResult },
+  'cloud.verifyCode': { req: z.object({ email: z.string().email().max(320), code: z.string().regex(/^\d{6,10}$/) }), res: CloudResult },
+  /** Signs this device out. Nothing is deleted here or in the cloud. */
+  'cloud.signOut': { req: Empty, res: CloudResult },
+  /** Deletes the rider's cloud copy and account. This device keeps everything. */
+  'cloud.deleteMe': { req: Empty, res: CloudResult },
+  'cloud.push': { req: z.object({ records: z.array(DataPushSchema).max(500) }), res: CloudResult.extend({ revs: z.array(z.tuple([z.string(), z.number()])).optional() }) },
+  'cloud.pull': { req: z.object({ since: z.number().int().min(0), limit: z.number().int().min(1).max(1000) }), res: CloudResult.extend({ records: z.array(CloudRecordSchema).optional() }) },
+  'cloud.fetch': { req: z.object({ kind: CloudKind, keys: z.array(CloudKey).max(500) }), res: CloudResult.extend({ records: z.array(CloudRecordSchema).optional() }) },
+  'cloud.putBlob': { req: z.object({ path: BlobPath, bytes: z.instanceof(Uint8Array) }), res: CloudResult },
+  'cloud.getBlob': { req: z.object({ path: BlobPath }), res: CloudResult.extend({ bytes: z.instanceof(Uint8Array).optional() }) },
+  'cloud.removeBlobs': { req: z.object({ paths: z.array(BlobPath).max(1000) }), res: CloudResult },
+  /** Main's own pass on the Mac (keys and tokens, files, the upload outbox); the page runs it next to its own. */
+  'cloud.syncMain': { req: z.object({ allowDeletes: z.array(CloudKind).max(10).optional() }), res: CloudResult },
 } as const satisfies Record<string, { req: z.ZodType; res: z.ZodType }>
 
 export type InvokeContract = typeof invoke
@@ -453,6 +511,8 @@ export interface EventMap {
   /** Live data relayed from the main window to the mini-HUD. */
   'live.broadcast': LiveBroadcast
   'groupRide.state': GroupRideState
+  /** Sign-in, sign-out, or main's pass started or finished. */
+  'cloud.status': CloudStatus
   /** A command from the mini-HUD or phone remote, delivered to the main window. */
   'ride.command': RideCommand
 }

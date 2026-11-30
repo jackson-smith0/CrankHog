@@ -42,6 +42,14 @@ describe('import boundaries', () => {
     )
   })
 
+  it('cloud may not import electron, node or dexie', async () => {
+    const errs = await errorsFor(
+      'src/cloud/__fixture__.ts',
+      "import { app } from 'electron'\nimport fs from 'node:fs'\nimport Dexie from 'dexie'\nexport const x = [app, fs, Dexie]\n",
+    )
+    expect(errs.filter((e) => e === 'no-restricted-imports')).toHaveLength(3)
+  })
+
   it('clean core code passes', async () => {
     expect(await errorsFor('src/core/__fixture__.ts', 'export const add = (a: number, b: number): number => a + b\n')).toEqual([])
   })

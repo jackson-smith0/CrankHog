@@ -130,6 +130,11 @@ export const DescriptionStatSchema = z.enum(DESCRIPTION_STAT_IDS)
 export const DEFAULT_RIDE_DESCRIPTION = 'Cranked hog with CrankHog\n{stats}\nCrankHog.app'
 export const DEFAULT_DESCRIPTION_STATS = ['avgPower', 'avgHr', 'kj'] as const
 
+/** Cloud sync (src/core/cloud). The device id is made on first launch and names this install's records. */
+export const CloudPrefsSchema = z.object({
+  deviceId: z.string().max(64).default(''),
+})
+
 export const AppSettingsSchema = z.object({
   version: z.literal(1).default(1),
   /** One remembered device per role, auto-selected on launch. */
@@ -177,6 +182,7 @@ export const AppSettingsSchema = z.object({
   journeys: JourneyPrefsSchema.default(JourneyPrefsSchema.parse({})),
   updates: UpdatePrefsSchema.default(UpdatePrefsSchema.parse({})),
   groupRides: GroupRidePrefsSchema.default(GroupRidePrefsSchema.parse({})),
+  cloud: CloudPrefsSchema.default(CloudPrefsSchema.parse({})),
 })
 
 export type AppSettings = z.infer<typeof AppSettingsSchema>

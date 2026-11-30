@@ -1,6 +1,7 @@
 // The rider's name and photo, for their head on the ride-along bike and the
-// home velodrome. Kept on this Mac (IndexedDB, included in backups), never
-// sent anywhere. The photo is cropped to a small square JPEG as it's chosen.
+// home velodrome. Kept on this device (IndexedDB, included in backups) and in
+// the rider's own cloud account when signed in, never sent to an AI. The photo
+// is cropped to a small square JPEG as it's chosen.
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from './db'
 

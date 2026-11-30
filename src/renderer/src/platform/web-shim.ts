@@ -9,6 +9,7 @@ import { AppSettingsSchema, DEFAULT_SETTINGS, mergeSettings, migrateStoredSettin
 import { bugIssueUrl } from '@core/support/bug-report'
 import { demoMode } from './demo'
 import * as native from './native'
+import { webCloudHandlers } from './web-cloud'
 
 // Storage keys keep the old brand so the rename doesn't wipe an iPhone's
 // settings or lose a ride that was recording when the app updated.
@@ -76,6 +77,11 @@ export function createWebShim(): CrankHogBridge {
     for (const l of listeners.get(event) ?? []) l(payload)
   }
   let settings = loadSettings()
+  // This install's id for cloud sync, made once and kept with the settings.
+  if (!settings.cloud.deviceId) {
+    settings = mergeSettings(settings, { cloud: { deviceId: crypto.randomUUID() } })
+    ls.set(SETTINGS_KEY, JSON.stringify(settings))
+  }
   let wakeLock: { release(): Promise<void> } | null = null
 
   const handlers: Handlers = {
@@ -270,6 +276,8 @@ export function createWebShim(): CrankHogBridge {
     // Ride with others needs the Mac app: its connection lives in the main process
     'groupRide.set': groupRideOff,
     'groupRide.status': groupRideOff,
+    // Cloud sync talks to Supabase from the page here (there's no main process)
+    ...webCloudHandlers({ fire, deviceId: () => settings.cloud.deviceId, isNative: native.isNative() }),
     'power.keepAwake': async ({ on }) => {
       if (native.isNative()) {
         await native.keepAwake(on).catch(() => undefined)

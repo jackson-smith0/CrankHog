@@ -53,6 +53,7 @@
     "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.0",
     "@fontsource-variable/saira": "^5.3.0",
     "@markw65/fit-file-writer": "^0.2.0",
+    "@supabase/supabase-js": "^2.119.2",
     "@tanstack/react-router": "^1.170.40",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

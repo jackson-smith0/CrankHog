@@ -15,6 +15,7 @@ export interface Cipher {
  */
 export class SecretStore {
   private cache: Record<string, string> | null = null
+  private readonly listeners = new Set<(name: string) => void>()
 
   constructor(
     private readonly file: string,
@@ -40,8 +41,10 @@ export class SecretStore {
   }
 
   set(name: string, value: string): void {
+    if (this.load()[name] === value) return
     const all = { ...this.load(), [name]: value }
     this.save(all)
+    this.changed(name)
   }
 
   setJson(name: string, value: unknown): void {
@@ -49,13 +52,36 @@ export class SecretStore {
   }
 
   delete(name: string): void {
+    if (!(name in this.load())) return
     const all = { ...this.load() }
     delete all[name]
     this.save(all)
+    this.changed(name)
+  }
+
+  private changed(name: string): void {
+    for (const l of this.listeners) {
+      try {
+        l(name)
+      } catch (e) {
+        console.error('[secrets] a change listener failed', e)
+      }
+    }
   }
 
   has(name: string): boolean {
     return this.get(name) !== null
+  }
+
+  /** Every stored name. */
+  names(): string[] {
+    return Object.keys(this.load())
+  }
+
+  /** Called after a value is set or deleted (cloud sync pushes it). Returns the unsubscribe. */
+  onChange(listener: (name: string) => void): () => void {
+    this.listeners.add(listener)
+    return () => this.listeners.delete(listener)
   }
 
   private load(): Record<string, string> {

@@ -4,7 +4,7 @@
 // each session's steps), events and days off, and the rider's own workouts.
 // Numbers are worked out here so the model never has to. Nothing comes from
 // Strava: intervals.icu doesn't pass Strava activities on. The rider's name
-// stays out (it is never sent anywhere). Cut to a budget by dropping detail
+// stays out (it never goes to an AI provider). Cut to a budget by dropping detail
 // (laps, steps, far days) before anything else.
 import { refOf } from '../coach-actions/refs'
 import { computePmc, projectPmc, type PmcDay } from '../metrics/pmc'

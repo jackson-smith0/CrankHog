@@ -8,6 +8,7 @@ import { DeviceStatusBar } from '../features/devices/DeviceStatusBar'
 import { RecoveryBanner } from '../features/ride/RecoveryBanner'
 import { ReportBugDialog, ReportBugLink } from '../features/support/ReportBugDialog'
 import { BikeFundLink } from '../features/support/BikeFund'
+import { AccountLink } from '../features/account/AccountButton'
 import { UpdateReadyLink } from '../features/updates/UpdatesField'
 import { WhatsNewDialog } from '../features/whats-new/WhatsNewDialog'
 import { useGlobalHotkeys } from './hotkeys'
@@ -46,6 +47,7 @@ export function AppShell() {
         <UpdateReadyLink />
         <ReportBugLink />
         <BikeFundLink />
+        <AccountLink />
       </aside>
       <main className="relative flex min-h-0 min-w-0 flex-1 flex-col">
         <div className="drag-region absolute inset-x-0 top-0 z-10 hidden h-11 items-center justify-end px-4 md:flex">

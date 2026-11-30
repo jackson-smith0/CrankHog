@@ -120,8 +120,27 @@ export class StravaClient {
     }
   }
 
+  /**
+   * Called when Strava refuses the refresh token. Strava rotates refresh
+   * tokens, and with cloud sync another Mac may have rotated this one: the
+   * hook fetches the newest tokens, and the refresh is tried once more.
+   */
+  refreshRefused: (() => Promise<void>) | null = null
+
   /** A valid access token, refreshing (and persisting the rotated refresh token) when < 1 h is left. */
   async accessToken(): Promise<string> {
+    try {
+      return await this.accessTokenOnce()
+    } catch (e) {
+      if (!(e instanceof HttpError) || (e.status !== 400 && e.status !== 401) || !this.refreshRefused) throw e
+      const before = this.tokens()?.refreshToken
+      await this.refreshRefused().catch(() => undefined)
+      if (this.tokens()?.refreshToken === before) throw e
+      return this.accessTokenOnce()
+    }
+  }
+
+  private async accessTokenOnce(): Promise<string> {
     const app = this.app()
     const t = this.tokens()
     if (!app || !t) throw new Error('Strava is not connected')
