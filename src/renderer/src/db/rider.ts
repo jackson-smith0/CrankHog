@@ -21,6 +21,11 @@ export function useRider(): RiderIdentity {
   return useLiveQuery(() => db().kv.get(KEY).then((r) => ({ ...EMPTY, ...(r?.value as Partial<RiderIdentity> | undefined) })), []) ?? EMPTY
 }
 
+/** The rider's name and photo, once (outside React). */
+export async function readRider(): Promise<RiderIdentity> {
+  return { ...EMPTY, ...((await db().kv.get(KEY))?.value as Partial<RiderIdentity> | undefined) }
+}
+
 export async function saveRider(patch: Partial<RiderIdentity>): Promise<void> {
   const cur = ((await db().kv.get(KEY))?.value as Partial<RiderIdentity> | undefined) ?? {}
   const next = { ...EMPTY, ...cur, ...patch }

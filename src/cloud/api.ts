@@ -5,6 +5,7 @@
 
 import { createClient, type SupabaseClient, type SupportedStorage } from '@supabase/supabase-js'
 import { PUSH_BATCH, PULL_PAGE, type CloudRecord, type CloudScope, type RecordPush } from '@core/cloud/records'
+import { CommunityApi } from './community'
 
 export interface CloudConfig {
   url: string
@@ -98,12 +99,15 @@ export const projectUrl = (url: string) => url.trim().replace(/\/+$/, '').replac
 
 export class CloudApi {
   private readonly client: SupabaseClient
+  /** Friends, the feed, kudos, comments and challenges. */
+  readonly community: CommunityApi
 
   constructor(config: CloudConfig, storage: SupportedStorage) {
     this.client = createClient(projectUrl(config.url), config.key.trim(), {
       auth: { storage, storageKey: STORAGE_KEY, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
       global: { headers: { 'x-client-info': 'crankhog' } },
     })
+    this.community = new CommunityApi(this.client, () => this.userId(), check)
   }
 
   /** The signed-in rider, or null. */

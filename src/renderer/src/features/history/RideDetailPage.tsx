@@ -99,7 +99,7 @@ export function RideDetailPage() {
   )
 }
 
-function FtpTestNote({ t }: { t: NonNullable<RideSummary['ftpTest']> }) {
+export function FtpTestNote({ t }: { t: NonNullable<RideSummary['ftpTest']> }) {
   return (
     <div className="mb-4 rounded-2xl border border-accent/40 bg-accent/5 px-5 py-3 text-sm" data-testid="ride-ftp-test">
       <span className="font-semibold">FTP test: {t.ftpW} W</span>
@@ -109,7 +109,7 @@ function FtpTestNote({ t }: { t: NonNullable<RideSummary['ftpTest']> }) {
   )
 }
 
-function SummaryGrid({ r }: { r: RideSummary }) {
+export function SummaryGrid({ r }: { r: RideSummary }) {
   const units = useSettings((s) => s.units)
   const items: [string, string][] = [
     ['Normalized Power', r.np === null ? '—' : `${r.np} W`],
@@ -137,11 +137,12 @@ function SummaryGrid({ r }: { r: RideSummary }) {
   )
 }
 
-/** Stacked small multiples: one metric per chart, one axis each, shared crosshair. */
-function Streams({ streams, ride }: { streams: RideStreams; ride: RideSummary }) {
+/** Stacked small multiples: one metric per chart, one axis each, shared crosshair. Also shows a friend's ride (community), whose FTP may be hidden. */
+export function Streams({ streams, ride }: { streams: RideStreams; ride: RideSummary }) {
   const speed = useSettings((s) => s.speedUnit)
   const x = useMemo(() => Array.from({ length: streams.length }, (_, i) => i), [streams])
   const wbal = useMemo(() => {
+    if (!ride.athlete.ftpW) return [] // a friend's ride with FTP hidden: no W′ balance
     const wb = new WPrimeBalance({ cp: ride.athlete.cpW ?? ride.athlete.ftpW, wPrimeJ: ride.athlete.wPrimeJ ?? 20_000 })
     return column(streams, 'power').map((p) => wb.push(p, 1) / 1000)
   }, [streams, ride])
@@ -183,7 +184,7 @@ function Streams({ streams, ride }: { streams: RideStreams; ride: RideSummary })
   )
 }
 
-function Laps({ r }: { r: RideSummary }) {
+export function Laps({ r }: { r: RideSummary }) {
   return (
     <Card>
       <CardHeader title="Laps & intervals" />
@@ -219,11 +220,11 @@ function Laps({ r }: { r: RideSummary }) {
   )
 }
 
-function Zones({ r }: { r: RideSummary }) {
+export function Zones({ r }: { r: RideSummary }) {
   const total = r.powerZonesS.reduce((a, b) => a + b, 0) || 1
   return (
     <Card>
-      <CardHeader title="Time in power zones" subtitle={`FTP at the time: ${r.athlete.ftpW} W`} />
+      <CardHeader title="Time in power zones" subtitle={r.athlete.ftpW ? `FTP at the time: ${r.athlete.ftpW} W` : undefined} />
       <CardBody className="space-y-2">
         {r.powerZonesS.map((s, i) => (
           <div key={i} className="flex items-center gap-3 text-sm">

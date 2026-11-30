@@ -9,13 +9,16 @@ import {
   MessageSquare,
   Mountain,
   Settings,
+  Users,
   type LucideIcon,
 } from 'lucide-react'
 
 export interface NavItem {
-  to: '/' | '/ride' | '/workouts' | '/calendar' | '/builder' | '/routes' | '/history' | '/fitness' | '/coach' | '/devices' | '/settings'
+  to: '/' | '/ride' | '/workouts' | '/calendar' | '/builder' | '/routes' | '/history' | '/fitness' | '/coach' | '/community' | '/devices' | '/settings'
   label: string
   icon: LucideIcon
+  /** Only in builds with a cloud project (accounts). */
+  cloud?: boolean
 }
 
 /** The sidebar tabs. Ride isn't one: it's the big button above them (RideButton). */
@@ -28,6 +31,7 @@ export const NAV: NavItem[] = [
   { to: '/history', label: 'History', icon: History },
   { to: '/fitness', label: 'Fitness', icon: Activity },
   { to: '/coach', label: 'Coach', icon: MessageSquare },
+  { to: '/community', label: 'Community', icon: Users, cloud: true },
   { to: '/devices', label: 'Devices', icon: Bluetooth },
   { to: '/settings', label: 'Settings', icon: Settings },
 ]

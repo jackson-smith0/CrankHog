@@ -79,7 +79,7 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     version: '1.0.3',
     title: 'Your planned training, in Google Calendar.',
     points: [
-      'Click Connect Google Calendar at the top of the calendar, or find it in Settings → Strava & sync. Every planned session then shows as an all-day event in a calendar named CrankHog.',
+      'Click Connect Google Calendar at the top of the calendar, or find it in Settings → Integrations. Every planned session then shows as an all-day event in a calendar named CrankHog.',
       'Add, move, rename or remove a session here and Google follows within seconds. Changes made offline go across later.',
       'CrankHog can only reach the calendar it made. Your other calendars and events stay out of its hands.',
       "Google may say it hasn't verified CrankHog yet. Choose Advanced, then Go to CrankHog.",
@@ -108,7 +108,7 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     title: 'CrankHog 1.0: a training calendar and plans, and a ride clock that waits for you.',
     points: [
       'Calendar in the sidebar: put workouts on days, mark events and days off, and build a training plan for an event, with or without AI.',
-      'The ride clock starts at your first pedal stroke, and Strava shows the same time as CrankHog. Write your own ride description in Settings → Strava & sync.',
+      'The ride clock starts at your first pedal stroke, and Strava shows the same time as CrankHog. Write your own ride description in Settings → Integrations.',
       'Countdown beeps before each workout step ends, and spin-down calibration for trainers that support it (Devices, then Calibrate).',
       'Coasting downhill keeps you rolling instead of pausing, and free rides and ERG workouts measure distance from your power, not your gear.',
     ],

@@ -3,6 +3,7 @@
 // kinds and non-'files/' blob paths through). Main never hands the page a
 // token, a key or a file.
 import { toCloudError } from '@cloud/api'
+import { runCommunityOp } from '@cloud/community-ops'
 import type { CloudService } from '../cloud/service'
 import { handle } from './register'
 
@@ -41,4 +42,5 @@ export function registerCloudHandlers(cloud: CloudService): void {
   handle('cloud.putBlob', ({ path, bytes }) => result(async () => (await api().putBlob(path, bytes), {})))
   handle('cloud.getBlob', ({ path }) => result(async () => ({ bytes: new Uint8Array(await api().getBlob(path)) })))
   handle('cloud.removeBlobs', ({ paths }) => result(async () => (await api().removeBlobs(paths), {})))
+  handle('community', (op) => result(async () => ({ data: await runCommunityOp(api().community, op) })))
 }

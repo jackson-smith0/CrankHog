@@ -18,6 +18,7 @@ const loadStatus = () => Promise.all([bridge().invoke('strava.status', {}), brid
 export function IntegrationsSection() {
   const autoUpload = useSettings((s) => s.autoUpload)
   const rideSnapshots = useSettings((s) => s.rideSnapshots)
+  const journeys = useSettings((s) => s.journeys)
   const intervalsSync = useSettings((s) => s.intervalsSync)
   const lastSync = useLiveQuery(() => lastActivitySync(), [])
   const [strava, setStrava] = useState<InvokeRes<'strava.status'> | null>(null)
@@ -128,6 +129,9 @@ export function IntegrationsSection() {
         )}
         <Field label="Auto-upload" hint="Upload every real (non-simulated) ride when you finish.">
           <Switch checked={autoUpload.strava} disabled={!strava?.connected} onChange={(v) => void patchSettings({ autoUpload: { ...autoUpload, strava: v } })} label={autoUpload.strava ? 'On' : 'Off'} />
+        </Field>
+        <Field label="Map on Strava" hint="Journey rides write the road you rode into the FIT file as GPS, so Strava draws the map. It stays a virtual ride. Off: the journey stays in CrankHog. The same switch is in Settings → Journeys.">
+          <Switch checked={journeys.gps} onChange={(v) => void patchSettings({ journeys: { ...journeys, gps: v } })} label={journeys.gps ? 'On' : 'Off'} />
         </Field>
         <RideDescriptionFields />
         <Field

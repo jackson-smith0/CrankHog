@@ -31,6 +31,25 @@ Nothing local changes. The app still reads and writes its own database, works si
 - **Secrets.** Keys and tokens are stored in Supabase Vault, encrypted in their own column. They don't show in the dashboard's table view or in a database dump, and only the rider's own session can read them back. The project owner could still decrypt them with SQL, the same as TrainerRoad or Zwift can with your Strava token.
 - **On the Mac,** main holds the session (in the Keychain-encrypted secret store), so the page never sees a token.
 
+## Community
+
+Signed-in riders get a **Community** page:
+- **Friends.** Add someone by their email or their 8-character friend code; they accept.
+- **Feed.** Friends' rides from the last five weeks: name, time, distance, watts, W/kg and TSS, a small power chart, kudos and comments. Opening one shows the friend's ride the way they see it in History: every number, the charts, laps, zones, notes and the debrief.
+- **Leaderboards.** Time, distance, work and training load this week or month, and FTP W/kg.
+- **Challenges.** Three a month: 500 km, 20 hours and Everest's 8,849 m.
+
+What friends get is each rider's choice in **Settings → Community**. All of these start on:
+- the whole ride;
+- the charts;
+- heart rate;
+- FTP and weight;
+- notes and debrief.
+
+Turning off **Share my rides with friends** hides your rides altogether. Nobody sees anything before accepting a friend request. Simulated rides, file paths and positions never go up. The schema is `supabase/migrations/*_community.sql` and `*_community_rides.sql`; shared workouts, group rides and friends' ghosts are planned in #92.
+
+**Size.** A shared ride's page is 5–20 KB in the database. Its chart copy is about 40 KB per hour of riding in Storage, roughly 80 MB a year for 10 riders.
+
 ## Free tier: what fits
 
 Measured on Ray's Mac: about 30 KB in the database per ride, and about 0.6 MB in Storage per ride (recording ~100–150 KB per hour, FIT ~100 KB, two ride pictures ~380 KB).
@@ -55,7 +74,7 @@ A free project pauses after a week with no requests. Riders see "Couldn't reach 
    - host `smtp.resend.com`, port `465`, user `resend`, password: the Resend API key;
    - sender `riders@crankhog.app`, name `CrankHog`.
 4. **Email templates.** In Authentication → Emails, paste `supabase/templates/otp.html` into both **Confirm signup** and **Magic Link**, with the subject `Your CrankHog code`. The app signs in with the code; there are no links.
-5. **The schema.** Either paste `supabase/migrations/*_cloud_sync.sql` into the SQL editor and run it, or:
+5. **The schema.** Paste each file in `supabase/migrations/` into the SQL editor and run them in order (`*_cloud_sync.sql`, `*_community.sql`, then `*_community_rides.sql`), or:
 
    ```bash
    npx supabase@3.4.0 link --project-ref <project-ref>

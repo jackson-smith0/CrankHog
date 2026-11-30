@@ -1,6 +1,6 @@
 import { Tabs } from 'radix-ui'
 import { useSearch } from '@tanstack/react-router'
-import { Bot, Cloud, Database, Gauge, Info, Link2, MapPinned, Megaphone, Smartphone, SlidersHorizontal, SunMoon, Users } from 'lucide-react'
+import { Bot, Cloud, Database, Gauge, HeartHandshake, Info, Link2, MapPinned, Megaphone, Smartphone, SlidersHorizontal, SunMoon, Users } from 'lucide-react'
 import { PageHeader } from '../../ui/PageHeader'
 import { AthleteSection } from './AthleteSection'
 import { TrainerSection } from './TrainerSection'
@@ -15,6 +15,7 @@ import { JourneysSection } from './JourneysSection'
 import { GroupRidesSection } from './GroupRidesSection'
 import { BetaBadge } from '../../ui/BetaBadge'
 import { AccountSection } from './AccountSection'
+import { CommunitySection } from './CommunitySection'
 import { useCloud } from '../../cloud/runtime'
 
 const ALL_TABS = [
@@ -23,7 +24,9 @@ const ALL_TABS = [
   { id: 'athlete', label: 'Athlete & FTP', icon: Gauge, el: <AthleteSection /> },
   { id: 'trainer', label: 'Trainer feel', icon: SlidersHorizontal, el: <TrainerSection /> },
   { id: 'coach', label: 'Coach', icon: Megaphone, el: <CoachSection /> },
-  { id: 'integrations', label: 'Strava & sync', icon: Link2, el: <IntegrationsSection /> },
+  { id: 'integrations', label: 'Integrations', icon: Link2, el: <IntegrationsSection /> },
+  // only in builds that carry a cloud project
+  { id: 'community', label: 'Community', icon: HeartHandshake, el: <CommunitySection /> },
   { id: 'journeys', label: 'Journeys', icon: MapPinned, el: <JourneysSection /> },
   // the connection lives in the Mac app's main process: no tab in the web app
   ...(__CRANKHOG_WEB__ ? [] : [{ id: 'group-rides', label: 'Ride with others', icon: Users, el: <GroupRidesSection />, beta: true } as const]),
@@ -37,7 +40,7 @@ const ALL_TABS = [
 export function SettingsPage() {
   const { tab } = useSearch({ from: '/settings' })
   const cloud = useCloud((s) => s.status)
-  const TABS = ALL_TABS.filter((t) => t.id !== 'account' || cloud.available)
+  const TABS = ALL_TABS.filter((t) => (t.id !== 'account' && t.id !== 'community') || cloud.available)
   const initial = TABS.some((t) => t.id === tab) ? tab! : 'athlete'
   const where = __CRANKHOG_WEB__ ? 'in this browser, on this device' : 'on this Mac'
   return (

@@ -187,6 +187,53 @@ export const CloudStatusSchema = z.object({
 export type CloudStatus = z.infer<typeof CloudStatusSchema>
 const CloudResult = z.object({ ok: z.boolean(), error: z.string().optional(), code: z.string().optional() })
 
+/** Friends, the feed, kudos, comments and challenges (src/cloud/community.ts): one channel, one op per call. */
+const ActivityPushSchema = z.object({
+  rideId: z.string().min(1).max(80),
+  startedAt: z.number(),
+  name: z.string().min(1).max(120),
+  kind: z.string().min(1).max(20),
+  movingS: z.number().int().min(0),
+  distanceM: z.number().min(0),
+  climbM: z.number().min(0).nullable(),
+  kj: z.number().min(0),
+  tss: z.number().nullable(),
+  avgPower: z.number().nullable(),
+  np: z.number().nullable(),
+  avgHr: z.number().nullable(),
+  ftpW: z.number().nullable(),
+  weightKg: z.number().nullable(),
+  powerTrace: z.array(z.number().int().min(0).max(32_767)).max(120).nullable(),
+  // the ride page (core/community/share.ts sharedRide): checked for size here, and by the database
+  detail: z.record(z.string(), z.unknown()).nullable().refine((d) => d === null || JSON.stringify(d).length <= 250_000, 'ride page too big'),
+  streamsPath: z.string().regex(/^community\/[A-Za-z0-9_.:-]{1,80}\.json\.gz$/).nullable(),
+})
+const Uuid = z.string().uuid()
+const ChallengeId = z.string().regex(/^\d{4}-\d{2}:[a-z0-9-]{1,40}$/)
+export const CommunityOpSchema = z.discriminatedUnion('op', [
+  z.object({ op: z.literal('profile') }),
+  z.object({
+    op: z.literal('saveProfile'),
+    profile: z.object({ displayName: z.string().min(1).max(40), photo: z.string().max(60_000).nullable(), ftpW: z.number().int().min(30).max(800).nullable(), weightKg: z.number().min(25).max(250).nullable(), shareRides: z.boolean() }),
+  }),
+  z.object({ op: z.literal('friends') }),
+  z.object({ op: z.literal('addFriend'), who: z.string().min(1).max(320) }),
+  z.object({ op: z.literal('answerFriend'), from: Uuid, accept: z.boolean() }),
+  z.object({ op: z.literal('removeFriend'), other: Uuid }),
+  z.object({ op: z.literal('publish'), activities: z.array(ActivityPushSchema).max(200) }),
+  z.object({ op: z.literal('unpublish'), rideIds: z.array(z.string().min(1).max(80)).max(500) }),
+  z.object({ op: z.literal('activities'), from: z.number(), to: z.number() }),
+  z.object({ op: z.literal('feed'), limit: z.number().int().min(1).max(100), before: z.number().optional() }),
+  z.object({ op: z.literal('ride'), activityId: Uuid }),
+  z.object({ op: z.literal('rideStreams'), activityId: Uuid }),
+  z.object({ op: z.literal('kudos'), activityId: Uuid, on: z.boolean() }),
+  z.object({ op: z.literal('comment'), activityId: Uuid, body: z.string().trim().min(1).max(500) }),
+  z.object({ op: z.literal('deleteComment'), id: Uuid }),
+  z.object({ op: z.literal('entries'), challengeIds: z.array(ChallengeId).max(20) }),
+  z.object({ op: z.literal('join'), challengeId: ChallengeId, on: z.boolean() }),
+])
+export type CommunityOp = z.infer<typeof CommunityOpSchema>
+
 export const invoke = {
   'app.ping': {
     req: z.object({ msg: z.string().max(200) }),
@@ -480,6 +527,8 @@ export const invoke = {
   'cloud.getBlob': { req: z.object({ path: BlobPath }), res: CloudResult.extend({ bytes: z.instanceof(Uint8Array).optional() }) },
   'cloud.removeBlobs': { req: z.object({ paths: z.array(BlobPath).max(1000) }), res: CloudResult },
   /** Main's own pass on the Mac (keys and tokens, files, the upload outbox); the page runs it next to its own. */
+  /** A community call (see CommunityOpSchema); `data` is what src/cloud/community.ts returns for the op. */
+  'community': { req: CommunityOpSchema, res: CloudResult.extend({ data: z.unknown().optional() }) },
   'cloud.syncMain': { req: z.object({ allowDeletes: z.array(CloudKind).max(10).optional() }), res: CloudResult },
 } as const satisfies Record<string, { req: z.ZodType; res: z.ZodType }>
 

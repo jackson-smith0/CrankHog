@@ -5,6 +5,7 @@
 import { CloudApi, toCloudError, type CloudConfig } from '@cloud/api'
 import type { CloudStatus, EventChannel, EventMap, InvokeChannel, InvokeReq, InvokeRes } from '@shared/ipc/contract'
 import { syncPhoneFiles } from '../cloud/phone-files'
+import { runCommunityOp } from '@cloud/community-ops'
 
 declare const __CRANKHOG_CLOUD__: CloudConfig | null | undefined
 
@@ -49,7 +50,7 @@ async function result<T extends object>(fn: () => Promise<T>): Promise<{ ok: boo
   }
 }
 
-type CloudChannel = Extract<InvokeChannel, `cloud.${string}`>
+type CloudChannel = Extract<InvokeChannel, `cloud.${string}` | 'community'>
 type CloudHandlers = { [C in CloudChannel]: (req: InvokeReq<C>) => Promise<InvokeRes<C>> | InvokeRes<C> }
 
 export function webCloudHandlers(opts: {
@@ -117,5 +118,6 @@ export function webCloudHandlers(opts: {
     'cloud.putBlob': ({ path, bytes }) => result(async () => (await need().putBlob(path, bytes), {})),
     'cloud.getBlob': ({ path }) => result(async () => ({ bytes: await need().getBlob(path) })),
     'cloud.removeBlobs': ({ paths }) => result(async () => (await need().removeBlobs(paths), {})),
+    community: (op) => result(async () => ({ data: await runCommunityOp(need().community, op) })),
   }
 }

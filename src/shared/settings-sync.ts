@@ -36,6 +36,7 @@ export const SETTINGS_SYNC: Record<keyof AppSettings, Where> = {
   beeps: 'rider',
   journeys: 'rider',
   groupRides: 'rider',
+  community: 'rider',
 }
 
 /** Fields inside a rider-level group that still belong to the device: the system voice. */

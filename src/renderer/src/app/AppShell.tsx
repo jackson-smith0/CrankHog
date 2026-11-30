@@ -1,6 +1,5 @@
 import { Link, Outlet } from '@tanstack/react-router'
 import { Wordmark } from '../brand/Wordmark'
-import { NAV } from './nav'
 import { RideButton } from './RideButton'
 import { cn } from '../ui/cn'
 import { ChooserDialog } from '../features/devices/ChooserDialog'
@@ -14,9 +13,11 @@ import { WhatsNewDialog } from '../features/whats-new/WhatsNewDialog'
 import { useGlobalHotkeys } from './hotkeys'
 import { ToastHost } from './ToastHost'
 import { MobileTabBar, MobileTopBar } from './MobileNav'
+import { useNavItems } from './use-nav'
 
 export function AppShell() {
   useGlobalHotkeys()
+  const nav = useNavItems()
   return (
     <div className="flex h-full flex-col md:flex-row">
       <MobileTopBar />
@@ -28,7 +29,7 @@ export function AppShell() {
         </div>
         <RideButton />
         <nav className="flex flex-1 flex-col gap-0.5 px-2" aria-label="Main">
-          {NAV.map(({ to, label, icon: Icon }) => (
+          {nav.map(({ to, label, icon: Icon, badge }) => (
             <Link
               key={to}
               to={to}
@@ -41,6 +42,11 @@ export function AppShell() {
             >
               <Icon className="size-4 shrink-0 opacity-80 group-hover:opacity-100" aria-hidden />
               {label}
+              {badge > 0 && (
+                <span className="ml-auto rounded-full bg-accent px-1.5 text-[10px] font-semibold leading-4 text-on-accent" aria-label={`${badge} waiting`}>
+                  {badge}
+                </span>
+              )}
             </Link>
           ))}
         </nav>

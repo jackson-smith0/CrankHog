@@ -135,6 +135,21 @@ export const CloudPrefsSchema = z.object({
   deviceId: z.string().max(64).default(''),
 })
 
+/** What friends get when they open one of your rides (src/core/community/share.ts). Everything starts on. */
+export const SharePrefsSchema = z.object({
+  details: z.boolean().default(true),
+  charts: z.boolean().default(true),
+  heartRate: z.boolean().default(true),
+  ftpWeight: z.boolean().default(true),
+  notes: z.boolean().default(true),
+})
+
+/** Community (src/core/community): whether friends see this rider's rides, and how much of each (Settings → Community). */
+export const CommunityPrefsSchema = z.object({
+  shareRides: z.boolean().default(true),
+  share: SharePrefsSchema.default(SharePrefsSchema.parse({})),
+})
+
 export const AppSettingsSchema = z.object({
   version: z.literal(1).default(1),
   /** One remembered device per role, auto-selected on launch. */
@@ -183,6 +198,7 @@ export const AppSettingsSchema = z.object({
   updates: UpdatePrefsSchema.default(UpdatePrefsSchema.parse({})),
   groupRides: GroupRidePrefsSchema.default(GroupRidePrefsSchema.parse({})),
   cloud: CloudPrefsSchema.default(CloudPrefsSchema.parse({})),
+  community: CommunityPrefsSchema.default(CommunityPrefsSchema.parse({})),
 })
 
 export type AppSettings = z.infer<typeof AppSettingsSchema>

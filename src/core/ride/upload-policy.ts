@@ -18,8 +18,8 @@ export function uploadSkipReason(r: { simulated: boolean; movingS: number; hasFi
 const SKIP_TEXT: Record<Exclude<UploadSkip, 'simulated'>, string> = {
   'no-file': 'No FIT file was written, so nothing went to Strava.',
   short: 'Under a minute of riding, so it wasn’t sent to Strava.',
-  off: 'Auto-upload to Strava is off (Settings → Strava & sync).',
-  'not-connected': 'Not sent to Strava: it isn’t connected (Settings → Strava & sync).',
+  off: 'Auto-upload to Strava is off (Settings → Integrations).',
+  'not-connected': 'Not sent to Strava: it isn’t connected (Settings → Integrations).',
 }
 
 /** The card's one-line explanation; simulated rides already say why. */

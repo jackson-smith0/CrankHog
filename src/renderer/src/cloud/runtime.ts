@@ -62,6 +62,12 @@ export const bridgeCloud: DataCloud = {
 }
 
 let sync: DataSync | null = null
+const after: (() => Promise<void>)[] = []
+
+/** Runs after every pass that finished (the community feed publishes this way). A failure here doesn't fail the sync. */
+export function afterEachSync(fn: () => Promise<void>): void {
+  after.push(fn)
+}
 let applyingSettings = false
 const dirty = new Set<string>()
 let full = true
@@ -113,6 +119,7 @@ export async function runNow(): Promise<void> {
         applyingSettings = false
       })
       cloudStore.setState({ syncing: false, lastSyncAt: Date.now(), lastError: null, held: result.held })
+      for (const fn of after) await fn().catch((e: unknown) => console.warn('[cloud] after sync', e))
     } catch (e) {
       full = true // try everything next time
       cloudStore.setState({ syncing: false, lastError: e instanceof Error ? e.message : String(e) })

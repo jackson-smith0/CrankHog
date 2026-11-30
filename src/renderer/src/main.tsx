@@ -14,6 +14,7 @@ import { startActivitySync } from './plan/intervals-activities'
 import { startGoogleMirror } from './plan/google-mirror'
 import { startClaudeTools } from './mcp/listen'
 import { startCloudSync } from './cloud/runtime'
+import { startCommunity } from './community/runtime'
 import './brand/fonts'
 import { isNative } from './platform/native'
 import './styles.css'
@@ -40,6 +41,7 @@ void startAutoConnect(runtime)
 void startWhatsNew(info)
 startActivitySync()
 startGoogleMirror()
+startCommunity()
 void startCloudSync().catch((e: unknown) => console.error('[cloud] sync did not start', e))
 // Claude Desktop and Claude Code reach the Mac app only
 if (!__CRANKHOG_WEB__) startClaudeTools()
