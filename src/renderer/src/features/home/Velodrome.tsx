@@ -5,8 +5,7 @@ import { CX1, CX2, CY, lanePoint, oval, type TrackRider } from './track'
 // The velodrome from above (the brand mark's own geometry and colours), with
 // one rider on the boards for every ride this week (with the rider's own
 // face, if they added one). Harder rides lap faster. The coach stands in the
-// infield with a megaphone. With nothing ridden yet, a dashed ghost waits on
-// the line.
+// infield with a megaphone.
 //
 // Sir Loin is up on the stayers' line whatever the rider did this week. On a
 // week with no rides he has the whole track to himself, which is the point.
@@ -79,7 +78,6 @@ export function Velodrome({
     return () => cancelAnimationFrame(raf)
   }, [onTrack, hogId, reduced])
 
-  const start = lanePoint(0, 150)
   return (
     <svg
       ref={ref}
@@ -112,12 +110,6 @@ export function Velodrome({
           <path d="M88 -26 Q98 -6 88 14 M100 -34 Q114 -6 100 22" fill="none" stroke="var(--color-board)" strokeWidth={5} strokeLinecap="round" />
           <circle r={50} fill="var(--color-board)" stroke="var(--color-night)" strokeWidth={4} />
           <g transform="scale(3.8)">{coach}</g>
-        </g>
-      )}
-      {/* nothing ridden yet: a dashed ghost waits in your place on the line */}
-      {riders.length === 0 && (
-        <g transform={`translate(${start.x + 90} ${start.y})`} data-testid="velodrome-ghost">
-          <circle r={22} fill="none" stroke="var(--color-night)" strokeWidth={5} strokeDasharray="8 7" opacity={0.6} />
         </g>
       )}
       {onTrack.map((r) => (

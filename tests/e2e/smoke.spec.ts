@@ -132,9 +132,8 @@ test('Home opens on the velodrome hero: before the first ride, Sir Loin laps it 
   await page.getByRole('link', { name: 'Home', exact: true }).click()
   const hero = page.getByTestId('home-hero')
   await expect(hero.getByTestId('hero-title')).toHaveText("You're not on the track yet.")
-  // no rides yet: the rider's own place is a dashed ghost, and the hog has the track
+  // no rides yet: the hog has the track to himself
   await expect(hero.getByTestId('velodrome-rider')).toHaveCount(0)
-  await expect(hero.getByTestId('velodrome-ghost')).toBeVisible()
   await expect(hero.getByTestId('velodrome-hog')).toHaveCount(1)
   await expect(hero.getByTestId('velodrome-coach')).toBeVisible()
   await expect(hero.getByTestId('hero-coach')).toContainText('Drill Sergeant')
