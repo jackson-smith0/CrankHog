@@ -18,6 +18,15 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
   {
+    version: '1.4.2',
+    title: 'Describe a run or a swim and your AI coach drafts it. ERG settles on your exact target.',
+    points: [
+      'The run and swim builder has Describe a workout too: type "10 x 100 at CSS, drills in the warm-up" and your AI provider drafts it in your pool\'s lengths and your paces.',
+      'The draft isn\'t saved until you save it. Put back what you had brings back what was open, including changes you made while it was drafting.',
+      'After the soft start eases you into an ERG target, the trainer now ends on the target itself, not 1 W under it.',
+    ],
+  },
+  {
     version: '1.4.1',
     title: "When the coach says it's proposing a change, the card now shows up.",
     points: [
