@@ -18,6 +18,16 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
   {
+    version: '1.5.0',
+    title: 'Sign in to have everything on every device, and ride with your friends.',
+    points: [
+      'Settings → Account: sign in with your email and a code. Rides, plans and settings sync to every device you sign in on, and CrankHog works the same signed out.',
+      'Community: add friends by email or friend code, give kudos and comment on their rides, and open any ride to see it the way they do in History.',
+      'Leaderboards for the week and month, and three challenges every month: 500 km, 20 hours and Everest. Settings → Community chooses what friends see.',
+      'Strava & sync is now Integrations, and the Strava card has the Map on Strava switch from Journeys.',
+    ],
+  },
+  {
     version: '1.4.2',
     title: 'Describe a run or a swim and your AI coach drafts it. ERG settles on your exact target.',
     points: [
