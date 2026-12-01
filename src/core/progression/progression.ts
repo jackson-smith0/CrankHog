@@ -1,0 +1,178 @@
+// Progression levels: replayed from the ride history every time, like the PMC,
+// so deleting or importing a ride simply changes the answer. Nothing here is
+// stored.
+//
+// Rules (CrankHog's own; TrainerRoad doesn't publish theirs):
+// - Every category starts at 1.
+// - A ride that scores above your level raises it: all the way for a small
+//   gap, half the gap for a big one (at least 1.2), never more than 2.5 at once.
+// - A ride you rated very hard (RPE 9 or more) raises it half as much.
+// - Missing a planned workout by more than a level costs 0.2 in its category.
+// - FTP tests hold levels but never raise them.
+// - A higher FTP lowers levels in proportion, since work at the new FTP is harder.
+// - With no ride near your level in a category for 14 days, it starts to slip.
+
+import { addDays, dateKey, dateKeyToMs, type DateKey } from '../workout/schedule'
+import { CATEGORIES, levelsOf, mapLevels, type Category, type Levels } from './bands'
+import { MAX_LEVEL } from './score'
+
+export interface ProgressionRide {
+  id: string
+  startedAt: number
+  name: string
+  kind: 'free' | 'workout' | 'route' | 'ftp-test'
+  /** The FTP the ride was scored at (see scoringFtp). */
+  ftpW: number
+  /** The ride's own level in each category. */
+  levels: Levels
+  /** The planned workout's levels, when the ride followed one. */
+  planned: { primary: Category | null; levels: Levels } | null
+  rpe?: number
+  feel?: number
+}
+
+export interface FtpPoint {
+  date: number
+  ftpW: number
+}
+
+export interface Contribution {
+  rideId: string
+  date: DateKey
+  startedAt: number
+  name: string
+  rideLevels: Levels
+  before: Levels
+  after: Levels
+  /** The category of the planned workout that was missed, if any. */
+  missed: Category | null
+  /** True when an RPE of 9 or more halved the gain. */
+  halved: boolean
+  /** False for FTP tests, which hold levels but never raise them. */
+  counts: boolean
+}
+
+export interface ProgressionDay {
+  date: DateKey
+  levels: Levels
+}
+
+export interface ProgressionState {
+  levels: Levels
+  history: ProgressionDay[]
+  contributions: Contribution[]
+  /** Days until each category starts to slip; 0 or less means it is slipping now. */
+  graceDays: Levels
+  /** Latest FTP, the one the levels are measured against. Null with no FTP history. */
+  ftpW: number | null
+}
+
+export const START_LEVEL = 1
+export const GRACE_DAYS = 14
+/** Daily slip after the grace period. Aerobic fitness fades slower than top-end power. */
+export const DECAY_PER_DAY: Readonly<Levels> = { endurance: 0.03, tempo: 0.04, sweetSpot: 0.05, threshold: 0.05, vo2max: 0.07, anaerobic: 0.07, sprint: 0.05 }
+/** How strongly a higher FTP lowers each level. */
+export const FTP_EXPONENT: Readonly<Levels> = { endurance: 1, tempo: 3, sweetSpot: 4, threshold: 4, vo2max: 3, anaerobic: 2, sprint: 1 }
+/** A ride this close below your level still keeps it from slipping. */
+const MAINTAIN_MARGIN = 0.5
+const MIN_STEP = 1.2
+const MAX_STEP = 2.5
+const MISS_PENALTY = 0.2
+const MISS_MARGIN = 1
+const HARD_RPE = 9
+const POOR_FEEL = 2
+/** How far after a ride the first FTP entry may be and still score it. */
+const EARLIEST_FTP_LOOKAHEAD_MS = 90 * 86_400_000
+
+/**
+ * The FTP to score a ride at: its own snapshot when an FTP was set by then;
+ * otherwise the first FTP entry if it came within 90 days; otherwise null, and
+ * the ride is left out (its snapshot is only the 200 W default).
+ */
+export function scoringFtp(startedAt: number, snapshotFtpW: number, history: readonly FtpPoint[]): number | null {
+  if (history.length === 0) return null
+  let earliest: FtpPoint | null = null
+  for (const p of history) {
+    if (p.date <= startedAt && snapshotFtpW > 0) return snapshotFtpW
+    if (!earliest || p.date < earliest.date) earliest = p
+  }
+  if (earliest && earliest.date - startedAt <= EARLIEST_FTP_LOOKAHEAD_MS && earliest.ftpW > 0) return earliest.ftpW
+  return null
+}
+
+const clampLevel = (v: number) => Math.min(MAX_LEVEL, Math.max(START_LEVEL, v))
+const daysBetween = (a: DateKey, b: DateKey) => Math.round((dateKeyToMs(b) - dateKeyToMs(a)) / 86_400_000)
+
+/** The level change one ride makes, before the FTP and decay rules. */
+export function raise(level: number, rideLevel: number, halved: boolean): number {
+  if (!(rideLevel > level)) return level
+  const gap = rideLevel - level
+  const step = Math.min(gap, Math.max(MIN_STEP, gap / 2), MAX_STEP) * (halved ? 0.5 : 1)
+  return clampLevel(level + step)
+}
+
+export function foldProgression(input: { rides: readonly ProgressionRide[]; ftpHistory: readonly FtpPoint[]; now: number }): ProgressionState {
+  const rides = [...input.rides].sort((a, b) => a.startedAt - b.startedAt)
+  const today = dateKey(input.now)
+  // FTP changes, collapsed to the last entry of each day
+  const ftpByDay = new Map<DateKey, number>()
+  for (const p of [...input.ftpHistory].sort((a, b) => a.date - b.date)) if (p.ftpW > 0) ftpByDay.set(dateKey(p.date), p.ftpW)
+  const latestFtp = [...input.ftpHistory].sort((a, b) => a.date - b.date).at(-1)?.ftpW ?? null
+
+  const levels = levelsOf(START_LEVEL)
+  const contributions: Contribution[] = []
+  const history: ProgressionDay[] = []
+  const first = rides[0]
+  if (!first) return { levels, history, contributions, graceDays: levelsOf(GRACE_DAYS), ftpW: latestFtp }
+
+  const start = dateKey(first.startedAt)
+  const lastKept = Object.fromEntries(CATEGORIES.map((c) => [c, start])) as Record<Category, DateKey>
+  // the highest FTP seen before the first ride is the reference levels are measured at
+  let ftpRef = 0
+  for (const [d, w] of ftpByDay) if (d <= start) ftpRef = Math.max(ftpRef, w)
+
+  let ri = 0
+  for (let d = start; d <= today; d = addDays(d, 1)) {
+    const ftp = ftpByDay.get(d)
+    if (ftp !== undefined && d > start) {
+      if (ftpRef > 0 && ftp > ftpRef) for (const c of CATEGORIES) levels[c] = clampLevel(1 + (levels[c] - 1) * (ftpRef / ftp) ** FTP_EXPONENT[c])
+      ftpRef = Math.max(ftpRef, ftp)
+    }
+    while (ri < rides.length && dateKey(rides[ri]!.startedAt) === d) {
+      const r = rides[ri++]!
+      const before = { ...levels }
+      const halved = (r.rpe !== undefined && r.rpe >= HARD_RPE) || (r.feel !== undefined && r.feel <= POOR_FEEL)
+      const counts = r.kind !== 'ftp-test'
+      for (const c of CATEGORIES) {
+        const l = r.levels[c]
+        if (l > 0 && l >= before[c] - MAINTAIN_MARGIN) lastKept[c] = d
+        if (counts) levels[c] = raise(before[c], l, halved)
+      }
+      let missed: Category | null = null
+      const p = r.planned
+      if (counts && p?.primary) {
+        const c = p.primary
+        const plannedLevel = p.levels[c]
+        if (plannedLevel >= before[c] && r.levels[c] < plannedLevel - MISS_MARGIN && levels[c] <= before[c]) {
+          levels[c] = clampLevel(before[c] - MISS_PENALTY)
+          missed = c
+        }
+      }
+      contributions.push({ rideId: r.id, date: d, startedAt: r.startedAt, name: r.name, rideLevels: r.levels, before, after: { ...levels }, missed, halved, counts })
+    }
+    for (const c of CATEGORIES) if (daysBetween(lastKept[c], d) >= GRACE_DAYS) levels[c] = clampLevel(levels[c] - DECAY_PER_DAY[c])
+    history.push({ date: d, levels: { ...levels } })
+  }
+  const graceDays = mapLevels((c) => GRACE_DAYS - daysBetween(lastKept[c], today))
+  return { levels, history, contributions, graceDays, ftpW: latestFtp }
+}
+
+/** Levels on a given day of the history (or the start levels before it). */
+export function levelsOn(state: ProgressionState, date: DateKey): Levels {
+  let found: Levels = levelsOf(START_LEVEL)
+  for (const day of state.history) {
+    if (day.date > date) break
+    found = day.levels
+  }
+  return found
+}
