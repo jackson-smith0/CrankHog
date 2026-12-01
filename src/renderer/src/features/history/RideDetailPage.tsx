@@ -21,6 +21,7 @@ import { displaySpeedKmh, distanceUnit, formatLongDistance, speedUnit } from '@c
 import { useSettings } from '../../stores/settings'
 import { POWER_ZONE_LABELS, zoneVar } from '../../ui/zones'
 import { DebriefCard } from '../ai/DebriefCard'
+import { RideLevelsCard } from '../progression/RideLevels'
 
 const SYNC_KEY = 'ride-detail'
 
@@ -70,6 +71,7 @@ export function RideDetailPage() {
         <Laps r={ride} />
         <Zones r={ride} />
       </div>
+      <RideLevelsCard ride={ride} />
       <Notes r={ride} />
       <DebriefCard ride={ride} />
       <Dialog

@@ -4,6 +4,8 @@ import { WorkoutThumb } from '../../charts/WorkoutThumb'
 import { formatDurationShort } from '../../ui/format'
 import { tagLabel, type LibraryEntry } from '../../workouts/library'
 import { profileBlocks } from '../../workouts/profile'
+import type { Levels } from '@core/progression/bands'
+import { WorkoutLevelChip } from '../progression/WorkoutLevelChip'
 
 /** A workout's card: its shape at the rider's FTP, name, numbers and tags. */
 export function WorkoutCard({
@@ -11,10 +13,13 @@ export function WorkoutCard({
   ftpW,
   onOpen,
   plan,
+  riderLevels = null,
 }: {
   entry: LibraryEntry
   ftpW: number
   onOpen: () => void
+  /** The rider's progression levels, for the difficulty label. */
+  riderLevels?: Levels | null
   /** On the Training plan folder: its place in the plan, when one plan is shown. */
   plan?: { n?: number }
 }) {
@@ -48,6 +53,7 @@ export function WorkoutCard({
         )}
       </div>
       <div className="mt-2 flex flex-wrap gap-1">
+        <WorkoutLevelChip levels={entry.levels} rider={riderLevels} />
         {!entry.builtin && <span className="rounded bg-accent/15 px-1.5 py-0.5 text-[10px] text-ink">{w.source === 'import' ? 'Imported' : w.source === 'ai' ? 'AI' : 'Mine'}</span>}
         {entry.folder === 'plan' && !plan && <span className="rounded bg-panel-3 px-1.5 py-0.5 text-[10px] text-ink-dim">In a plan</span>}
         {w.tags.slice(0, 3).map((t) => (

@@ -10,6 +10,7 @@ import { parseIntervalsText, toIntervalsText } from '@core/workout/io/intervals-
 import { parseZwoWithWarnings, toZwo } from '@core/workout/io/zwo'
 import type { Workout, WorkoutFolder } from '@core/workout/model'
 import { workoutStats, type WorkoutStats } from '@core/workout/stats'
+import { workoutLevels, type WorkoutLevels } from '@core/progression/workout-levels'
 import { db, type StoredWorkout } from '../db/db'
 import { bridge } from '../platform/bridge'
 
@@ -29,6 +30,8 @@ export interface LibraryEntry {
   planOrder?: number
   timeline: Timeline
   stats: WorkoutStats
+  /** Level in each progression category; null for FTP tests, which have none. */
+  levels: WorkoutLevels | null
 }
 
 const cache = new Map<string, { json: string; ftpW: number; entry: Omit<LibraryEntry, 'favorite' | 'folder' | 'planOrder'> }>()
@@ -51,7 +54,8 @@ export function describeWorkout(workout: Workout, ftpW: number): Omit<LibraryEnt
   const hit = cache.get(workout.id)
   if (hit && hit.json === json && hit.ftpW === ftpW) return hit.entry
   const timeline = compileWorkout(workout)
-  const entry = { workout, builtin: workout.source === 'builtin', timeline, stats: workoutStats(timeline, ftpW) }
+  const levels = workout.ftpTest ? null : workoutLevels(timeline, ftpW)
+  const entry = { workout, builtin: workout.source === 'builtin', timeline, stats: workoutStats(timeline, ftpW), levels }
   cache.set(workout.id, { json, ftpW, entry })
   return entry
 }
