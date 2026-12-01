@@ -42,6 +42,8 @@ export const CoachPrefsSchema = z.object({
   useAi: z.boolean().default(false),
   /** The ride-along panel where the coach bikes next to you: open, folded to a strip, or off. */
   rideAlong: z.enum(['open', 'minimized', 'off']).default('open'),
+  /** What every coach should know, in the rider's words: sent with each chat, debrief and fitness overview, whoever the coach is. */
+  notes: z.string().max(4000).default(''),
 })
 
 export const FuelingPrefsSchema = z.object({
@@ -85,6 +87,14 @@ export const JourneyPrefsSchema = z.object({
   gps: z.boolean().default(true),
   /** The journey "continue" carries on. */
   activeId: z.string().max(80).nullable().default(null),
+  /** What the ride screen's panel shows on a journey: the coach's road (the ride-along), the map, or the map in 3D. */
+  view: z.enum(['road', 'map', '3d']).default('3d'),
+  /**
+   * A real map under the journey (OpenFreeMap tiles and AWS terrain, src/shared/map-tiles.ts): for the famous
+   * journeys CrankHog ships, for imported routes too, or never (the road drawn offline). Imported routes are
+   * the rider's own and can start at their door, so they stay offline unless the rider says otherwise.
+   */
+  realMap: z.enum(['famous', 'all', 'off']).default('famous'),
 })
 
 /** In-app updates of the signed Mac app (electron-updater, from GitHub releases). */
@@ -95,11 +105,50 @@ export const UpdatePrefsSchema = z.object({
   prereleases: z.boolean().default(true),
 })
 
+/** The public OpenBikeNet server (OBN_DEFAULT_SERVER in core/openbikenet/protocol.ts; a test keeps them equal). */
+export const DEFAULT_GROUP_RIDE_SERVER = 'wss://openbikenet.cloud/v0'
+
+/**
+ * Ride with others (beta): shared tracks on an OpenBikeNet server, where
+ * riders of other apps see you and you see them (src/core/openbikenet). Off
+ * until the rider turns it on; nothing is sent before that.
+ */
+export const GroupRidePrefsSchema = z.object({
+  enabled: z.boolean().default(false),
+  /** The name other riders see: the rider's own choice, never filled in from the athlete profile. 32 characters (core checks code points). */
+  name: z.string().max(64).default(''),
+  /** Send power and cadence with the position. */
+  sharePower: z.boolean().default(true),
+  shareHeartRate: z.boolean().default(false),
+  /** wss:// anywhere, or ws:// to this Mac for a server you run yourself. */
+  server: z.string().max(300).default(DEFAULT_GROUP_RIDE_SERVER),
+})
+
 /** The numbers an uploaded ride's description can carry (core/ride/upload-text.ts has their text). */
 export const DESCRIPTION_STAT_IDS = ['avgPower', 'np', 'maxPower', 'avgHr', 'maxHr', 'avgCadence', 'kj', 'tss', 'if'] as const
 export const DescriptionStatSchema = z.enum(DESCRIPTION_STAT_IDS)
 export const DEFAULT_RIDE_DESCRIPTION = 'Cranked hog with CrankHog\n{stats}\nCrankHog.app'
 export const DEFAULT_DESCRIPTION_STATS = ['avgPower', 'avgHr', 'kj'] as const
+
+/** Cloud sync (src/core/cloud). The device id is made on first launch and names this install's records. */
+export const CloudPrefsSchema = z.object({
+  deviceId: z.string().max(64).default(''),
+})
+
+/** What friends get when they open one of your rides (src/core/community/share.ts). Everything starts on. */
+export const SharePrefsSchema = z.object({
+  details: z.boolean().default(true),
+  charts: z.boolean().default(true),
+  heartRate: z.boolean().default(true),
+  ftpWeight: z.boolean().default(true),
+  notes: z.boolean().default(true),
+})
+
+/** Community (src/core/community): whether friends see this rider's rides, and how much of each (Settings → Community). */
+export const CommunityPrefsSchema = z.object({
+  shareRides: z.boolean().default(true),
+  share: SharePrefsSchema.default(SharePrefsSchema.parse({})),
+})
 
 export const AppSettingsSchema = z.object({
   version: z.literal(1).default(1),
@@ -126,6 +175,8 @@ export const AppSettingsSchema = z.object({
   intervalsSync: z.object({ activities: z.boolean().default(false) }).default({ activities: false }),
   /** Mirror planned training into a CrankHog calendar in Google (src/core/calendar-mirror). Turns on when the rider signs in with Google. */
   googleCalendar: z.object({ enabled: z.boolean().default(false) }).default({ enabled: false }),
+  /** Claude Desktop and Claude Code can use CrankHog through its add-on (src/main/mcp): off until the rider turns it on; changes on with it. */
+  claude: z.object({ enabled: z.boolean().default(false), changes: z.boolean().default(true) }).default({ enabled: false, changes: true }),
   /** Capture the hardest effort and a coach line from each ride as images, saved next to its FIT file. */
   rideSnapshots: z.boolean().default(true),
   /** The description on uploaded rides (core/ride/upload-text.ts): the rider's text, with {stats} for the numbers they tick. */
@@ -145,6 +196,9 @@ export const AppSettingsSchema = z.object({
   fan: FanPrefsSchema.default(FanPrefsSchema.parse({})),
   journeys: JourneyPrefsSchema.default(JourneyPrefsSchema.parse({})),
   updates: UpdatePrefsSchema.default(UpdatePrefsSchema.parse({})),
+  groupRides: GroupRidePrefsSchema.default(GroupRidePrefsSchema.parse({})),
+  cloud: CloudPrefsSchema.default(CloudPrefsSchema.parse({})),
+  community: CommunityPrefsSchema.default(CommunityPrefsSchema.parse({})),
 })
 
 export type AppSettings = z.infer<typeof AppSettingsSchema>
@@ -156,6 +210,7 @@ export type HudPrefs = z.infer<typeof HudPrefsSchema>
 export type FanPrefs = z.infer<typeof FanPrefsSchema>
 export type JourneyPrefs = z.infer<typeof JourneyPrefsSchema>
 export type UpdatePrefs = z.infer<typeof UpdatePrefsSchema>
+export type GroupRidePrefs = z.infer<typeof GroupRidePrefsSchema>
 export type RememberedDeviceSetting = z.infer<typeof RememberedDeviceSchema>
 
 export const DEFAULT_SETTINGS: AppSettings = AppSettingsSchema.parse({})

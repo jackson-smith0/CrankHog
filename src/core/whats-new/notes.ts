@@ -18,6 +18,54 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
   {
+    version: '1.5.0',
+    title: 'Sign in to have everything on every device, and ride with your friends.',
+    points: [
+      'Settings → Account: sign in with your email and a code. Rides, plans and settings sync to every device you sign in on, and CrankHog works the same signed out.',
+      'Community: add friends by email or friend code, give kudos and comment on their rides, and open any ride to see it the way they do in History.',
+      'Leaderboards for the week and month, and three challenges every month: 500 km, 20 hours and Everest. Settings → Community chooses what friends see.',
+      'Strava & sync is now Integrations, and the Strava card has the Map on Strava switch from Journeys.',
+    ],
+  },
+  {
+    version: '1.4.2',
+    title: 'Describe a run or a swim and your AI coach drafts it. ERG settles on your exact target.',
+    points: [
+      'The run and swim builder has Describe a workout too: type "10 x 100 at CSS, drills in the warm-up" and your AI provider drafts it in your pool\'s lengths and your paces.',
+      'The draft isn\'t saved until you save it. Put back what you had brings back what was open, including changes you made while it was drafting.',
+      'After the soft start eases you into an ERG target, the trainer now ends on the target itself, not 1 W under it.',
+    ],
+  },
+  {
+    version: '1.4.1',
+    title: "When the coach says it's proposing a change, the card now shows up.",
+    points: [
+      "If the coach mentions a card it didn't make, CrankHog asks for it again and puts it under that reply.",
+      "If the card still doesn't come, your next message tells the coach, so it stops asking you to apply a card that isn't there.",
+      'With a local model, a change that was cut off shows a card saying so instead of disappearing.',
+    ],
+  },
+  {
+    version: '1.4.0',
+    title: 'Claude can use CrankHog, journeys ride on a real map, and you can ride with others.',
+    points: [
+      'Settings → AI → Claude: add CrankHog to Claude Desktop or Claude Code. Claude reads your training, changes your calendar and builds plans with you, and every change has Undo.',
+      'On a journey, the ride panel has Ride-along, Map and 3D tabs: the real roads and hills, and the terrain in 3D. Settings → Journeys chooses which journeys use the real map.',
+      'Ride with others (beta): turn it on in Settings, then ride Routes → Shared tracks with riders of other apps over OpenBikeNet.',
+      'Strava titles name the journey only on a free ride. Swims written in yards stay in yards, and 1,500 yd totals 1,500.',
+    ],
+  },
+  {
+    version: '1.3.0',
+    title: 'The coach chat does things now: changes you apply, and a training plan built in the conversation.',
+    points: [
+      'Ask the coach to move, change or drop a session, add rest or sick days, move a race or set your FTP. It shows a card of the changes, and nothing happens until you press Apply. Undo puts it back.',
+      'Ask for a plan, answer its questions, and the coach drafts every week for you to review. Tell it what to change, then accept and it goes on your calendar, counted back from race day.',
+      'Custom coaches take a master prompt, and Settings → Coach has notes for every coach: your goals, injuries and how you like to be coached.',
+      "Google Calendar shows each ride's steps.",
+    ],
+  },
+  {
     version: '1.2.0',
     title: "Import a coach's plan from a document, and a coach chat that knows your plan.",
     points: [
@@ -41,7 +89,7 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     version: '1.0.3',
     title: 'Your planned training, in Google Calendar.',
     points: [
-      'Click Connect Google Calendar at the top of the calendar, or find it in Settings → Strava & sync. Every planned session then shows as an all-day event in a calendar named CrankHog.',
+      'Click Connect Google Calendar at the top of the calendar, or find it in Settings → Integrations. Every planned session then shows as an all-day event in a calendar named CrankHog.',
       'Add, move, rename or remove a session here and Google follows within seconds. Changes made offline go across later.',
       'CrankHog can only reach the calendar it made. Your other calendars and events stay out of its hands.',
       "Google may say it hasn't verified CrankHog yet. Choose Advanced, then Go to CrankHog.",
@@ -70,7 +118,7 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     title: 'CrankHog 1.0: a training calendar and plans, and a ride clock that waits for you.',
     points: [
       'Calendar in the sidebar: put workouts on days, mark events and days off, and build a training plan for an event, with or without AI.',
-      'The ride clock starts at your first pedal stroke, and Strava shows the same time as CrankHog. Write your own ride description in Settings → Strava & sync.',
+      'The ride clock starts at your first pedal stroke, and Strava shows the same time as CrankHog. Write your own ride description in Settings → Integrations.',
       'Countdown beeps before each workout step ends, and spin-down calibration for trainers that support it (Devices, then Calibrate).',
       'Coasting downhill keeps you rolling instead of pausing, and free rides and ERG workouts measure distance from your power, not your gear.',
     ],

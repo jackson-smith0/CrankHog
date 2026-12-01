@@ -1,5 +1,10 @@
 # Progression levels and power skills: design and plan
 
+## After merging 1.5.0
+- Ray's 1.5.0 took Dexie v7 for cloud sync's `syncState`, so `rideScores` is v8 (`db/db-v8.test.ts`).
+- `rideScores` is in `LOCAL_ONLY_TABLES` (`cloud/data-sync.ts`): every device rebuilds it, so it never syncs.
+- A ride that sync brings before its streams stays unscored until they arrive; the scoring hook also watches the stream count.
+
 ## Context
 The rider wants TrainerRoad-style progression levels and a Strava-style power skills chart. The idea is to see, zone by zone, how much harder work they can now handle, and what kind of rider they are.
 
@@ -183,7 +188,7 @@ A plain-language paragraph, following the pattern of `core/metrics/fitness-overv
 - `restoreBackup` clears `rideScores` (`db/backup.ts:166`).
 - `createBackup` leaves it out, because it lists tables one by one. `BACKUP_VERSION` is unchanged.
 
-**New `db/db-v7.test.ts`**, following the `db-v6.test.ts` pattern:
+**New `db/db-v7.test.ts`** (now `db-v8.test.ts`), following the `db-v6.test.ts` pattern:
 - the upgrade from v6;
 - the backup leaves the table out;
 - restore clears it;

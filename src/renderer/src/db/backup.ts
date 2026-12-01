@@ -46,14 +46,14 @@ const unb64 = (s: string): Uint8Array => Uint8Array.from(atob(s), (c) => c.charC
 const TYPED_ARRAYS = { Int8Array, Uint8Array, Int16Array, Uint16Array, Int32Array, Uint32Array, Float32Array, Float64Array } as const
 type TypedName = keyof typeof TYPED_ARRAYS
 
-function typedReplacer(_key: string, v: unknown): unknown {
+export function typedReplacer(_key: string, v: unknown): unknown {
   if (ArrayBuffer.isView(v) && !(v instanceof DataView)) {
     return { __ta: v.constructor.name, b64: b64(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)) }
   }
   return v
 }
 
-function typedReviver(_key: string, v: unknown): unknown {
+export function typedReviver(_key: string, v: unknown): unknown {
   if (v && typeof v === 'object' && '__ta' in v && 'b64' in v) {
     const { __ta, b64: data } = v as { __ta: string; b64: string }
     const C = TYPED_ARRAYS[__ta as TypedName]
@@ -65,7 +65,7 @@ function typedReviver(_key: string, v: unknown): unknown {
   return v
 }
 
-function encodeStreams(s: RideStreams): Record<string, unknown> {
+export function encodeStreams(s: RideStreams): Record<string, unknown> {
   const out: Record<string, unknown> = { rideId: s.rideId, length: s.length }
   for (const k of Object.keys(TYPED) as TypedKey[]) {
     const arr = s[k] as ArrayBufferView | undefined
@@ -75,7 +75,7 @@ function encodeStreams(s: RideStreams): Record<string, unknown> {
   return out
 }
 
-function decodeStreams(o: Record<string, unknown>): RideStreams {
+export function decodeStreams(o: Record<string, unknown>): RideStreams {
   const s = { rideId: String(o.rideId), length: Number(o.length) } as RideStreams
   for (const [k, t] of Object.entries(TYPED) as [TypedKey, string][]) {
     if (o[k] === undefined && (k === 'lat' || k === 'lon')) continue

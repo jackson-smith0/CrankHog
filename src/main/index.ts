@@ -1,4 +1,4 @@
-import { app, BrowserWindow, safeStorage } from 'electron'
+import { app, BrowserWindow, safeStorage, shell } from 'electron'
 import { join } from 'node:path'
 import { configureUserData, env } from './env'
 import { handleAppScheme, registerAppScheme } from './app-protocol'
@@ -12,6 +12,11 @@ import { registerGoogleHandlers } from './ipc/google-handlers'
 import { registerAiHandlers } from './ipc/ai-handlers'
 import { registerHudHandlers } from './ipc/hud-handlers'
 import { registerUpdateHandlers } from './ipc/update-handlers'
+import { registerMcpHandlers } from './ipc/mcp-handlers'
+import { registerGroupRideHandlers } from './ipc/group-ride-handlers'
+import { registerCloudHandlers } from './ipc/cloud-handlers'
+import { CloudService } from './cloud/service'
+import { cloudConfig } from './cloud/config'
 import { SecretStore, type Cipher } from './secrets/secret-store'
 import { JournalStore } from './ride/journal-store'
 import { emit } from './ipc/register'
@@ -66,11 +71,25 @@ void app.whenReady().then(() => {
     ? { isAvailable: () => true, encrypt: (s) => Buffer.from(s, 'utf8'), decrypt: (b) => b.toString('utf8') }
     : { isAvailable: () => safeStorage.isEncryptionAvailable(), encrypt: (s) => safeStorage.encryptString(s), decrypt: (b) => safeStorage.decryptString(b) }
   const secrets = SecretStore.inDir(app.getPath('userData'), cipher)
+  // Cloud sync: main holds the session and syncs keys, tokens and files; the page syncs its database through it.
+  const cloud = new CloudService({
+    config: cloudConfig(),
+    secrets,
+    settings,
+    userData: app.getPath('userData'),
+    documents: () => join(app.getPath('documents'), 'CrankHog'),
+    exportDir: () => settings.get().exportDir ?? defaultExportDir(),
+    trash: (path) => shell.trashItem(path),
+    onStatus: (status) => mainWindow && emit(mainWindow.webContents, 'cloud.status', status),
+  })
+  registerCloudHandlers(cloud)
+  void cloud.start()
   registerIntegrationHandlers({
     secrets,
     userData: app.getPath('userData'),
     exportDir: () => settings.get().exportDir ?? defaultExportDir(),
     onStravaConnected: () => settings.patch({ autoUpload: { ...settings.get().autoUpload, strava: true } }),
+    onStravaRefreshRefused: () => cloud.syncSecrets(),
   })
   registerGoogleHandlers({
     secrets,
@@ -79,6 +98,8 @@ void app.whenReady().then(() => {
   })
   registerAiHandlers({ secrets })
   registerHudHandlers(() => mainWindow)
+  const mcp = registerMcpHandlers({ settings, window: () => mainWindow, userData: app.getPath('userData') })
+  const groupRides = registerGroupRideHandlers({ settings, window: () => mainWindow })
   const updates = loadUpdater()
     .catch((err: unknown) => {
       console.error('[update] the updater failed to start', err)
@@ -99,8 +120,16 @@ void app.whenReady().then(() => {
   chooser.attach(mainWindow.webContents)
   // A renderer that crashed or reloaded left its ride's journal open; close it
   // so the new page offers the ride for recovery.
-  mainWindow.webContents.on('render-process-gone', () => journal.closeAll())
-  mainWindow.webContents.on('did-navigate', () => journal.closeAll())
+  mainWindow.webContents.on('render-process-gone', () => {
+    journal.closeAll()
+    mcp.pageReset()
+    groupRides.pageReset()
+  })
+  mainWindow.webContents.on('did-navigate', () => {
+    journal.closeAll()
+    mcp.pageReset()
+    groupRides.pageReset()
+  })
   runSelfTestIfRequested(mainWindow)
   mainWindow.on('closed', () => {
     mainWindow = null

@@ -1,0 +1,254 @@
+import 'fake-indexeddb/auto'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { recordId, type CloudRecord, type RecordPush } from '@core/cloud/records'
+import { recordsToStreams } from '@core/ride/streams'
+import type { RideRecord } from '@core/ride/recorder'
+import { DEFAULT_SETTINGS, mergeSettings, type AppSettings, type AppSettingsPatch } from '@shared/settings'
+import { CrankHogDb } from '../db/db'
+import { DataSync, LOCAL_ONLY_TABLES, SYNCED_TABLES, type DataCloud } from './data-sync'
+
+/** The server's rules in memory: one counter, and an older change never overwrites a newer one. */
+class FakeCloud implements DataCloud {
+  records = new Map<string, CloudRecord>()
+  blobs = new Map<string, Uint8Array>()
+  private rev = 0
+  async push(rs: RecordPush[]) {
+    const out = new Map<string, number>()
+    for (const r of rs) {
+      const id = recordId(r.kind, r.key)
+      const cur = this.records.get(id)
+      if (cur && r.changedAt < cur.changedAt) continue
+      const rec = structuredClone({ ...r, rev: ++this.rev })
+      this.records.set(id, rec)
+      out.set(id, rec.rev)
+    }
+    return out
+  }
+  async pull(since: number, limit: number) {
+    return [...this.records.values()].filter((r) => r.scope === 'data' && r.rev > since).sort((a, b) => a.rev - b.rev).slice(0, limit).map((r) => structuredClone(r))
+  }
+  async fetch(kind: string, keys: string[]) {
+    return keys.map((k) => this.records.get(recordId(kind, k))).filter((r): r is CloudRecord => !!r).map((r) => structuredClone(r))
+  }
+  async putBlob(path: string, bytes: Uint8Array) {
+    this.blobs.set(path, new Uint8Array(bytes))
+  }
+  async getBlob(path: string) {
+    const b = this.blobs.get(path)
+    if (!b) throw new Error(`no blob ${path}`)
+    return new Uint8Array(b)
+  }
+  async removeBlobs(paths: string[]) {
+    for (const p of paths) this.blobs.delete(p)
+  }
+}
+
+class Device {
+  db: CrankHogDb
+  settings: AppSettings
+  sync: DataSync
+  clock = 1_000_000
+  constructor(
+    readonly name: string,
+    cloud: DataCloud,
+  ) {
+    this.db = new CrankHogDb(`sync-test-${name}-${Math.random()}`)
+    this.settings = mergeSettings(DEFAULT_SETTINGS, { cloud: { deviceId: name } })
+    const access = {
+      get: () => this.settings,
+      patch: async (p: AppSettingsPatch) => {
+        this.settings = mergeSettings(this.settings, p)
+      },
+    }
+    this.sync = new DataSync(this.db, cloud, access, () => name, () => this.clock)
+  }
+}
+
+const rideRow = (id: string, extra: Record<string, unknown> = {}) => ({ id, startedAt: 1, kind: 'free', simulated: false, workoutId: null, name: `Ride ${id}`, createdAt: 10, updatedAt: 10, ...extra })
+
+const records = (n: number): RideRecord[] =>
+  Array.from({ length: n }, (_, t) => ({
+    t,
+    ts: 1000 + t * 1000,
+    power: t % 7 === 0 ? null : 200 + (t % 30),
+    cadence: 90,
+    hr: 140,
+    speed: 9.5,
+    distance: t * 9.5,
+    altitude: null,
+    grade: null,
+    targetW: 210,
+    lrBalance: null,
+    coreTemp: null,
+    skinTemp: null,
+    smo2: null,
+    lap: 0,
+    rr: t % 2 ? [0.41, 0.42] : [0.43],
+  }))
+
+describe('cloud data sync between two devices', () => {
+  let cloud: FakeCloud
+  let mac: Device
+  let phone: Device
+
+  beforeEach(async () => {
+    cloud = new FakeCloud()
+    mac = new Device('mac', cloud)
+    phone = new Device('phone', cloud)
+    await mac.sync.ensureAccount('ray@example.test')
+    await phone.sync.ensureAccount('ray@example.test')
+  })
+
+  afterEach(async () => {
+    await mac.db.delete()
+    await phone.db.delete()
+  })
+
+  it('syncs every table the database has', () => {
+    const local: readonly string[] = LOCAL_ONLY_TABLES
+    const tables = mac.db.tables.map((t) => t.name).filter((n) => !local.includes(n))
+    expect([...SYNCED_TABLES].sort()).toEqual(tables.sort())
+  })
+
+  it('carries a ride and its streams to the other device, byte for byte', async () => {
+    const streams = recordsToStreams('r1', records(3600))
+    await mac.db.rides.put(rideRow('r1') as never)
+    await mac.db.rideStreams.put(streams)
+    await mac.sync.pass()
+    expect([...cloud.blobs.keys()]).toHaveLength(1) // streams go to Storage
+    await phone.sync.pass()
+    expect(await phone.db.rides.get('r1')).toEqual(rideRow('r1'))
+    const got = (await phone.db.rideStreams.get('r1'))!
+    expect(got.length).toBe(3600)
+    expect(new Uint8Array(got.power.buffer)).toEqual(new Uint8Array(streams.power.buffer))
+    expect(Array.from(got.rr)).toEqual(Array.from(streams.rr))
+    expect(Array.from(got.rrOffsets)).toEqual(Array.from(streams.rrOffsets))
+  })
+
+  it('sends nothing on a pass where nothing changed', async () => {
+    await mac.db.rides.put(rideRow('r1') as never)
+    expect((await mac.sync.pass()).pushed).toBeGreaterThan(0)
+    expect((await mac.sync.pass()).pushed).toBe(0)
+    await phone.sync.pass()
+    expect((await phone.sync.pass()).pushed).toBe(0) // what it pulled doesn't bounce back
+  })
+
+  it('takes the later change when both devices edit the same row', async () => {
+    await mac.db.plans.put({ id: 'p1', name: 'Base', updatedAt: 10 } as never)
+    await mac.sync.pass()
+    await phone.sync.pass()
+    await mac.db.plans.put({ id: 'p1', name: 'Base (Mac)', updatedAt: 20 } as never)
+    await phone.db.plans.put({ id: 'p1', name: 'Base (phone)', updatedAt: 30 } as never)
+    await mac.sync.pass()
+    await phone.sync.pass()
+    await mac.sync.pass()
+    expect((await mac.db.plans.get('p1'))?.name).toBe('Base (phone)')
+    expect((await phone.db.plans.get('p1'))?.name).toBe('Base (phone)')
+  })
+
+  it('carries a delete across', async () => {
+    await mac.db.dayMarks.put({ id: 'm1', date: '2026-12-01', kind: 'rest' } as never)
+    await mac.sync.pass()
+    await phone.sync.pass()
+    expect(await phone.db.dayMarks.get('m1')).toBeDefined()
+    await phone.db.dayMarks.delete('m1')
+    await phone.sync.pass()
+    await mac.sync.pass()
+    expect(await mac.db.dayMarks.get('m1')).toBeUndefined()
+  })
+
+  it("keeps each device's numbered FTP entries apart, and merges ones that are the same", async () => {
+    await mac.db.ftpHistory.add({ date: 1, ftpW: 250, source: 'manual' })
+    await mac.db.ftpHistory.add({ date: 2, ftpW: 260, source: 'test-ramp' })
+    await phone.db.ftpHistory.add({ date: 1, ftpW: 250, source: 'manual' }) // the same entry, made on the phone too
+    await phone.db.ftpHistory.add({ date: 3, ftpW: 270, source: 'manual' }) // id 2 on the phone, a different entry
+    await mac.sync.pass()
+    await phone.sync.pass()
+    await mac.sync.pass()
+    const byDate = async (d: Device) => (await d.db.ftpHistory.toArray()).map((e) => `${e.date}:${e.ftpW}`).sort()
+    expect(await byDate(mac)).toEqual(['1:250', '2:260', '3:270'])
+    expect(await byDate(phone)).toEqual(['1:250', '2:260', '3:270'])
+    // and they stay that way
+    await phone.sync.pass()
+    await mac.sync.pass()
+    expect(await byDate(mac)).toEqual(['1:250', '2:260', '3:270'])
+  })
+
+  it('edits an FTP entry on the other device in place', async () => {
+    const id = await mac.db.ftpHistory.add({ date: 1, ftpW: 250, source: 'manual' })
+    await mac.sync.pass()
+    await phone.sync.pass()
+    await mac.db.ftpHistory.update(id, { ftpW: 255 })
+    await mac.sync.pass()
+    await phone.sync.pass()
+    expect((await phone.db.ftpHistory.toArray()).map((e) => e.ftpW)).toEqual([255])
+  })
+
+  it('a wiped device gets everything back and deletes nothing', async () => {
+    await mac.db.rides.bulkPut([rideRow('a'), rideRow('b')] as never)
+    await mac.sync.pass()
+    await mac.db.delete()
+    const fresh = new Device('mac', cloud)
+    await fresh.sync.ensureAccount('ray@example.test')
+    await fresh.sync.pass()
+    expect((await fresh.db.rides.toArray()).map((r) => r.id).sort()).toEqual(['a', 'b'])
+    expect([...cloud.records.values()].filter((r) => r.deleted)).toEqual([])
+    await fresh.db.delete()
+  })
+
+  it('holds back a mass delete, then lets it through or brings the rows back', async () => {
+    await mac.db.workouts.bulkPut(Array.from({ length: 40 }, (_, i) => ({ id: `w${i}`, name: `W${i}`, updatedAt: 1 })) as never)
+    await mac.sync.pass()
+    await mac.db.workouts.clear()
+    const held = await mac.sync.pass()
+    expect(held.held).toEqual([expect.objectContaining({ kind: 'db:workouts', count: 40, of: 40 })])
+    expect([...cloud.records.values()].filter((r) => r.deleted)).toEqual([])
+
+    await mac.sync.restore('db:workouts', held.held[0]!.keys)
+    expect(await mac.db.workouts.count()).toBe(40)
+    expect((await mac.sync.pass()).held).toEqual([])
+
+    await mac.db.workouts.clear()
+    await mac.sync.pass({ allowMassDelete: new Set(['db:workouts']) })
+    await phone.sync.pass()
+    expect(await phone.db.workouts.count()).toBe(0)
+  })
+
+  it('picks up a backup restore like any other change', async () => {
+    await mac.sync.pass()
+    await mac.db.transaction('rw', mac.db.rides, mac.db.kv, async () => {
+      await mac.db.rides.bulkPut([rideRow('x'), rideRow('y')] as never)
+      await mac.db.kv.put({ key: 'coach.custom', value: [{ id: 'c1', name: 'Coach', photo: `data:image/jpeg;base64,${'A'.repeat(300_000)}` }] })
+    })
+    await mac.sync.pass()
+    await phone.sync.pass()
+    expect(await phone.db.rides.count()).toBe(2)
+    const coach = (await phone.db.kv.get('coach.custom'))?.value as { photo: string }[]
+    expect(coach[0]!.photo.length).toBe(300_000 + 'data:image/jpeg;base64,'.length) // big rows go through Storage
+  })
+
+  it("brings the rider's settings across and leaves each device's own", async () => {
+    mac.settings = mergeSettings(mac.settings, { units: 'metric', coach: { personaId: 'zen', voiceName: 'Samantha' }, exportDir: '/Users/ray/Rides' })
+    await mac.sync.touchSettings(500)
+    phone.settings = mergeSettings(phone.settings, { coach: { voiceName: 'Daniel' } })
+    await mac.sync.pass()
+    await phone.sync.pass()
+    expect(phone.settings.units).toBe('metric')
+    expect(phone.settings.coach.personaId).toBe('zen')
+    expect(phone.settings.coach.voiceName).toBe('Daniel')
+    expect(phone.settings.exportDir).toBeNull()
+    expect(phone.settings.cloud.deviceId).toBe('phone')
+    // each device's own settings are in the cloud too, under its id
+    expect(cloud.records.get(recordId('device', 'mac'))?.data).toEqual(expect.objectContaining({ exportDir: '/Users/ray/Rides' }))
+  })
+
+  it('starts over for a different account', async () => {
+    await mac.db.rides.put(rideRow('r1') as never)
+    await mac.sync.pass()
+    const other = new FakeCloud()
+    const sync = new DataSync(mac.db, other, { get: () => mac.settings, patch: async () => undefined }, () => 'mac')
+    await sync.ensureAccount('someone-else@example.test')
+    await sync.pass()
+    expect(other.records.get(recordId('db:rides', 'r1'))).toBeDefined()
+  })
+})

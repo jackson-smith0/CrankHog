@@ -1,6 +1,7 @@
 // The rider's name and photo, for their head on the ride-along bike and the
-// home velodrome. Kept on this Mac (IndexedDB, included in backups), never
-// sent anywhere. The photo is cropped to a small square JPEG as it's chosen.
+// home velodrome. Kept on this device (IndexedDB, included in backups) and in
+// the rider's own cloud account when signed in, never sent to an AI. The photo
+// is cropped to a small square JPEG as it's chosen.
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from './db'
 
@@ -18,6 +19,11 @@ const EMPTY: RiderIdentity = { name: null, photo: null }
 
 export function useRider(): RiderIdentity {
   return useLiveQuery(() => db().kv.get(KEY).then((r) => ({ ...EMPTY, ...(r?.value as Partial<RiderIdentity> | undefined) })), []) ?? EMPTY
+}
+
+/** The rider's name and photo, once (outside React). */
+export async function readRider(): Promise<RiderIdentity> {
+  return { ...EMPTY, ...((await db().kv.get(KEY))?.value as Partial<RiderIdentity> | undefined) }
 }
 
 export async function saveRider(patch: Partial<RiderIdentity>): Promise<void> {

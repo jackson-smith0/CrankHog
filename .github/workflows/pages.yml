@@ -33,6 +33,9 @@ jobs:
       - run: npm run build:web
         env:
           CRANKHOG_WEB_BASE: /CrankHog/
+          # CrankHog's cloud project: the web app signs in and syncs from the page. Empty: no Account tab.
+          CRANKHOG_SUPABASE_URL: ${{ secrets.CRANKHOG_SUPABASE_URL }}
+          CRANKHOG_SUPABASE_KEY: ${{ secrets.CRANKHOG_SUPABASE_KEY }}
       - uses: actions/upload-pages-artifact@v4
         with:
           path: out/web

@@ -79,6 +79,51 @@ export const GoogleStatusSchema = z.object({
   calendarId: z.string().max(300).optional(),
 })
 export type GoogleStatus = z.infer<typeof GoogleStatusSchema>
+
+/** CrankHog's MCP server for Claude (src/main/mcp): whether it's serving, and how Claude finds it. */
+export const McpStatusSchema = z.object({
+  enabled: z.boolean(),
+  running: z.boolean(),
+  /** Claude connections open now. */
+  clients: z.number(),
+  error: z.string().nullable(),
+  /** The command that adds CrankHog to Claude Code. */
+  claudeCode: z.string(),
+})
+export type McpStatus = z.infer<typeof McpStatusSchema>
+/** Ride with others (beta): what the OpenBikeNet connection in main is doing (core/openbikenet/session.ts ObnState). */
+export const GroupRideStateSchema = z.object({
+  status: z.enum(['off', 'idle', 'connecting', 'connected', 'waiting']),
+  route: z.string().nullable(),
+  riders: z.array(
+    z.object({
+      id: z.string(),
+      app: z.string(),
+      name: z.string(),
+      lap: z.number(),
+      distance: z.number(),
+      speed: z.number(),
+      power: z.number().nullable(),
+      cadence: z.number().nullable(),
+      heartRate: z.number().nullable(),
+      at: z.number(),
+    }),
+  ),
+  riding: z.boolean(),
+  hold: z.enum(['simulated', 'name', 'refused']).nullable(),
+  problem: z.string().nullable(),
+  retryAt: z.number().nullable(),
+})
+export type GroupRideState = z.infer<typeof GroupRideStateSchema>
+/** The rider on a shared track, from the ride (core/openbikenet/session.ts ObnRiderInput). */
+const GroupRideRiderSchema = z.object({
+  lap: z.number().int().min(0).max(1_000_000),
+  distance: z.number().min(0).max(1_000_000),
+  speed: z.number().min(0).max(200),
+  power: z.number().min(0).max(5000).nullable(),
+  cadence: z.number().min(0).max(500).nullable(),
+  heartRate: z.number().min(0).max(500).nullable(),
+})
 const AiProviderSchema = z.enum(['anthropic', 'openai', 'grok', 'ollama'])
 const AiStatusSchema = z.object({
   provider: AiProviderSchema.nullable(),
@@ -99,6 +144,95 @@ const LocalDay = z
     const t = new Date(Date.UTC(y, m - 1, d))
     return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d
   }, 'Not a real day')
+
+/** Cloud sync (src/core/cloud, src/cloud). The page sends and fetches only 'data' records; keys, tokens and files stay with main. */
+const CloudKind = z.string().min(1).max(100).regex(/^[a-zA-Z0-9:._-]+$/)
+const CloudKey = z.string().min(1).max(1000)
+const BlobPath = z.string().min(1).max(1100).regex(/^(?!files\/)(?!.*\.\.)[A-Za-z0-9:._/-]+$/)
+export const CloudRecordSchema = z.object({
+  scope: z.enum(['data', 'secrets', 'files']),
+  kind: CloudKind,
+  key: CloudKey,
+  data: z.unknown(),
+  blobPath: z.string().max(1100).nullable(),
+  deleted: z.boolean(),
+  hash: z.string().max(64).nullable(),
+  changedAt: z.number(),
+  deviceId: z.string().min(1).max(64),
+  rev: z.number(),
+})
+const DataPushSchema = z.object({
+  scope: z.literal('data'),
+  kind: CloudKind.refine((k) => k === 'settings' || k === 'device' || k.startsWith('db:'), 'not a data kind'),
+  key: CloudKey,
+  data: z.unknown(),
+  blobPath: BlobPath.nullable(),
+  deleted: z.boolean(),
+  hash: z.string().max(64).nullable(),
+  changedAt: z.number(),
+  deviceId: z.string().min(1).max(64),
+})
+export const CloudStatusSchema = z.object({
+  /** This build carries a cloud project (its URL and publishable key). */
+  available: z.boolean(),
+  signedIn: z.boolean(),
+  email: z.string().nullable(),
+  /** Main's own pass on the Mac: keys and tokens, files, the upload outbox. */
+  syncing: z.boolean(),
+  lastSyncAt: z.number().nullable(),
+  lastError: z.string().nullable(),
+  /** Deletes main held back: too many at once (a moved folder, say). The rider lets them through or brings the files back. */
+  held: z.array(z.object({ kind: z.string(), count: z.number(), of: z.number() })),
+})
+export type CloudStatus = z.infer<typeof CloudStatusSchema>
+const CloudResult = z.object({ ok: z.boolean(), error: z.string().optional(), code: z.string().optional() })
+
+/** Friends, the feed, kudos, comments and challenges (src/cloud/community.ts): one channel, one op per call. */
+const ActivityPushSchema = z.object({
+  rideId: z.string().min(1).max(80),
+  startedAt: z.number(),
+  name: z.string().min(1).max(120),
+  kind: z.string().min(1).max(20),
+  movingS: z.number().int().min(0),
+  distanceM: z.number().min(0),
+  climbM: z.number().min(0).nullable(),
+  kj: z.number().min(0),
+  tss: z.number().nullable(),
+  avgPower: z.number().nullable(),
+  np: z.number().nullable(),
+  avgHr: z.number().nullable(),
+  ftpW: z.number().nullable(),
+  weightKg: z.number().nullable(),
+  powerTrace: z.array(z.number().int().min(0).max(32_767)).max(120).nullable(),
+  // the ride page (core/community/share.ts sharedRide): checked for size here, and by the database
+  detail: z.record(z.string(), z.unknown()).nullable().refine((d) => d === null || JSON.stringify(d).length <= 250_000, 'ride page too big'),
+  streamsPath: z.string().regex(/^community\/[A-Za-z0-9_.:-]{1,80}\.json\.gz$/).nullable(),
+})
+const Uuid = z.string().uuid()
+const ChallengeId = z.string().regex(/^\d{4}-\d{2}:[a-z0-9-]{1,40}$/)
+export const CommunityOpSchema = z.discriminatedUnion('op', [
+  z.object({ op: z.literal('profile') }),
+  z.object({
+    op: z.literal('saveProfile'),
+    profile: z.object({ displayName: z.string().min(1).max(40), photo: z.string().max(60_000).nullable(), ftpW: z.number().int().min(30).max(800).nullable(), weightKg: z.number().min(25).max(250).nullable(), shareRides: z.boolean() }),
+  }),
+  z.object({ op: z.literal('friends') }),
+  z.object({ op: z.literal('addFriend'), who: z.string().min(1).max(320) }),
+  z.object({ op: z.literal('answerFriend'), from: Uuid, accept: z.boolean() }),
+  z.object({ op: z.literal('removeFriend'), other: Uuid }),
+  z.object({ op: z.literal('publish'), activities: z.array(ActivityPushSchema).max(200) }),
+  z.object({ op: z.literal('unpublish'), rideIds: z.array(z.string().min(1).max(80)).max(500) }),
+  z.object({ op: z.literal('activities'), from: z.number(), to: z.number() }),
+  z.object({ op: z.literal('feed'), limit: z.number().int().min(1).max(100), before: z.number().optional() }),
+  z.object({ op: z.literal('ride'), activityId: Uuid }),
+  z.object({ op: z.literal('rideStreams'), activityId: Uuid }),
+  z.object({ op: z.literal('kudos'), activityId: Uuid, on: z.boolean() }),
+  z.object({ op: z.literal('comment'), activityId: Uuid, body: z.string().trim().min(1).max(500) }),
+  z.object({ op: z.literal('deleteComment'), id: Uuid }),
+  z.object({ op: z.literal('entries'), challengeIds: z.array(ChallengeId).max(20) }),
+  z.object({ op: z.literal('join'), challengeId: ChallengeId, on: z.boolean() }),
+])
+export type CommunityOp = z.infer<typeof CommunityOpSchema>
 
 export const invoke = {
   'app.ping': {
@@ -287,6 +421,13 @@ export const invoke = {
   /** Takes a session CrankHog sent off the intervals.icu calendar. */
   'intervals.deleteWorkout': { req: z.object({ eventId: z.string().min(1).max(40) }), res: Ok },
   'google.status': { req: Empty, res: GoogleStatusSchema },
+  'mcp.status': { req: Empty, res: McpStatusSchema },
+  /** Builds the CrankHog add-on (.mcpb) and opens it, which installs it in Claude Desktop. */
+  'mcp.installDesktop': { req: Empty, res: z.object({ ok: z.boolean(), error: z.string().optional() }) },
+  /** The page can take Claude's tool calls (mcp.call). */
+  'mcp.ready': { req: Empty, res: Empty },
+  /** A tool call's answer, for Claude. */
+  'mcp.result': { req: z.object({ callId: z.string().max(64), text: z.string().max(4_000_000), isError: z.boolean() }), res: Empty },
   /** The rider's own Google app (a Desktop OAuth client), for builds without CrankHog's. */
   'google.setApp': {
     req: z.object({ clientId: z.string().regex(/^[0-9]{1,30}-[a-z0-9]{8,64}\.apps\.googleusercontent\.com$/), clientSecret: z.string().regex(/^[A-Za-z0-9_-]{20,80}$/) }),
@@ -337,7 +478,7 @@ export const invoke = {
     res: AiResultSchema,
   },
   'ai.structured': {
-    req: z.object({ purpose: z.enum(['workout', 'quip-pack', 'ride-title', 'training-plan', 'plan-import']), input: z.string().max(40_000) }),
+    req: z.object({ purpose: z.enum(['workout', 'session-workout', 'quip-pack', 'ride-title', 'training-plan', 'plan-import', 'plan-outline', 'plan-weeks']), input: z.string().max(40_000) }),
     res: z.object({ ok: z.boolean(), value: z.unknown().optional(), model: z.string().optional(), error: z.string().optional(), code: z.string().optional() }),
   },
   'ai.stream.start': {
@@ -363,6 +504,32 @@ export const invoke = {
   // ---- power management ----
   /** Keep the Mac awake (display on) while a ride is in progress. */
   'power.keepAwake': { req: z.object({ on: z.boolean() }), res: Ok },
+
+  // ---- ride with others (beta): the OpenBikeNet connection lives in main ----
+  /** What the page wants: a shared track to watch (OpenBikeNet route ID) and, while riding it, the rider. Sent about once a second during a ride. */
+  'groupRide.set': {
+    req: z.object({ watch: z.string().regex(/^[a-z0-9][a-z0-9-]{1,63}$/).nullable(), rider: GroupRideRiderSchema.nullable(), simulated: z.boolean() }),
+    res: GroupRideStateSchema,
+  },
+  'groupRide.status': { req: Empty, res: GroupRideStateSchema },
+  'cloud.status': { req: Empty, res: CloudStatusSchema },
+  /** Emails a 6-digit code; signs a new rider up with no approval. */
+  'cloud.sendCode': { req: z.object({ email: z.string().email().max(320) }), res: CloudResult },
+  'cloud.verifyCode': { req: z.object({ email: z.string().email().max(320), code: z.string().regex(/^\d{6,10}$/) }), res: CloudResult },
+  /** Signs this device out. Nothing is deleted here or in the cloud. */
+  'cloud.signOut': { req: Empty, res: CloudResult },
+  /** Deletes the rider's cloud copy and account. This device keeps everything. */
+  'cloud.deleteMe': { req: Empty, res: CloudResult },
+  'cloud.push': { req: z.object({ records: z.array(DataPushSchema).max(500) }), res: CloudResult.extend({ revs: z.array(z.tuple([z.string(), z.number()])).optional() }) },
+  'cloud.pull': { req: z.object({ since: z.number().int().min(0), limit: z.number().int().min(1).max(1000) }), res: CloudResult.extend({ records: z.array(CloudRecordSchema).optional() }) },
+  'cloud.fetch': { req: z.object({ kind: CloudKind, keys: z.array(CloudKey).max(500) }), res: CloudResult.extend({ records: z.array(CloudRecordSchema).optional() }) },
+  'cloud.putBlob': { req: z.object({ path: BlobPath, bytes: z.instanceof(Uint8Array) }), res: CloudResult },
+  'cloud.getBlob': { req: z.object({ path: BlobPath }), res: CloudResult.extend({ bytes: z.instanceof(Uint8Array).optional() }) },
+  'cloud.removeBlobs': { req: z.object({ paths: z.array(BlobPath).max(1000) }), res: CloudResult },
+  /** Main's own pass on the Mac (keys and tokens, files, the upload outbox); the page runs it next to its own. */
+  /** A community call (see CommunityOpSchema); `data` is what src/cloud/community.ts returns for the op. */
+  'community': { req: CommunityOpSchema, res: CloudResult.extend({ data: z.unknown().optional() }) },
+  'cloud.syncMain': { req: z.object({ allowDeletes: z.array(CloudKind).max(10).optional() }), res: CloudResult },
 } as const satisfies Record<string, { req: z.ZodType; res: z.ZodType }>
 
 export type InvokeContract = typeof invoke
@@ -383,11 +550,18 @@ export interface EventMap {
   'uploads.changed': OutboxItemDto
   /** The Google sign-in or calendar sync changed. */
   'google.calendar.changed': GoogleStatus
+  /** A tool call from Claude, its input checked by main against the tool's schema; answered with mcp.result. */
+  'mcp.call': { callId: string; name: string; args: unknown }
+  'mcp.status': McpStatus
   'update.status': UpdateStatus
   'ai.stream.delta': { streamId: string; text: string }
-  'ai.stream.end': { streamId: string; text: string | null; error: string | null; code: string | null; model: string | null }
+  /** `toolCalls`: what the coach chat proposed, unchecked (the renderer validates each before showing it). */
+  'ai.stream.end': { streamId: string; text: string | null; error: string | null; code: string | null; model: string | null; toolCalls?: { name: string; input: unknown }[] }
   /** Live data relayed from the main window to the mini-HUD. */
   'live.broadcast': LiveBroadcast
+  'groupRide.state': GroupRideState
+  /** Sign-in, sign-out, or main's pass started or finished. */
+  'cloud.status': CloudStatus
   /** A command from the mini-HUD or phone remote, delivered to the main window. */
   'ride.command': RideCommand
 }

@@ -53,9 +53,11 @@ describe('MonthCalendar', () => {
     render(<MonthCalendar />)
     const cell = await appears(`[data-date="${today}"]`)
     expect(cell.getAttribute('data-today')).toBe('true')
+    // yesterday and tomorrow are on the grid unless the month starts or ends with a whole week (February 2027)
     const yesterday = document.querySelector(`[data-date="${addDays(today, -1)}"]`)
-    expect(yesterday?.getAttribute('data-past')).toBe('true')
-    expect(document.querySelector(`[data-date="${addDays(today, 1)}"]`)?.getAttribute('data-past')).toBeNull()
+    if (yesterday) expect(yesterday.getAttribute('data-past')).toBe('true')
+    const tomorrow = document.querySelector(`[data-date="${addDays(today, 1)}"]`)
+    if (tomorrow) expect(tomorrow.getAttribute('data-past')).toBeNull()
   })
 
   it('turns a done workout green and a missed one red', async () => {
@@ -156,7 +158,8 @@ describe('MonthCalendar', () => {
   })
 
   it('shows each planned workout’s length, average planned power and shape', async () => {
-    const ahead = inMonth(1) ?? inMonth(-1)!
+    // tomorrow, or today on a month's last day: never a past day, which would be the done or missed one
+    const ahead = inMonth(1) ?? today
     const missedDay = inMonth(-2)
     const doneDay = inMonth(-1)
     await db().schedule.bulkPut([

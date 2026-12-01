@@ -12,9 +12,13 @@
 // - CrankHog's Google app for Calendar sign-in, in the keychain as service
 //   `crankhog-google` (see scripts/google-app.mjs). The release stops without
 //   it, or riders would each have to make their own Google Cloud project.
+// - CrankHog's cloud project, in the keychain as service `crankhog-supabase`
+//   (see scripts/cloud-config.mjs). Without it the release builds anyway, with
+//   no Account tab and no sync, and says so.
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { bundleCarries, KEYCHAIN_SERVICE, resolveGoogleApp } from './google-app.mjs'
+import { CLOUD_KEYCHAIN_SERVICE, resolveCloudConfig } from './cloud-config.mjs'
 
 const profile = process.env.CRANKHOG_NOTARY_PROFILE ?? 'crankhog'
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'))
@@ -56,6 +60,16 @@ const google = resolveGoogleApp(process.env, (account) => {
 if (!google.ok) fail(`CrankHog's Google app (Calendar sign-in) isn't set up on this Mac. ${google.error} See README → Releasing a signed build.`)
 const { clientId, clientSecret } = google.app
 
+const cloud = resolveCloudConfig(process.env, (account) => {
+  try {
+    return read('security', ['find-generic-password', '-s', CLOUD_KEYCHAIN_SERVICE, '-a', account, '-w'])
+  } catch {
+    return null
+  }
+})
+if (!cloud.ok && !cloud.missing) fail(`CrankHog's cloud project isn't set up right on this Mac. ${cloud.error} See docs/CLOUD.md.`)
+const cloudEnv = cloud.ok ? { CRANKHOG_SUPABASE_URL: cloud.config.url, CRANKHOG_SUPABASE_KEY: cloud.config.key } : {}
+
 if (upload) {
   try {
     read('gh', ['release', 'view', tag, '--json', 'tagName'])
@@ -65,9 +79,10 @@ if (upload) {
 }
 
 console.log(`Signing as "Developer ID Application: ${identity}", notarizing with profile "${profile}".`)
-console.log(`Google app from the ${google.source}: client …${clientId.replace('.apps.googleusercontent.com', '').slice(-6)}.\n`)
+console.log(`Google app from the ${google.source}: client …${clientId.replace('.apps.googleusercontent.com', '').slice(-6)}.`)
+console.log(cloud.ok ? `Cloud project from the ${cloud.source}: ${cloud.config.url}.\n` : `No cloud project (${cloud.error}) This release has no Account tab and no sync. See docs/CLOUD.md.\n`)
 
-run('npm', ['run', 'build'], { CRANKHOG_GOOGLE_CLIENT_ID: clientId, CRANKHOG_GOOGLE_CLIENT_SECRET: clientSecret })
+run('npm', ['run', 'build'], { CRANKHOG_GOOGLE_CLIENT_ID: clientId, CRANKHOG_GOOGLE_CLIENT_SECRET: clientSecret, ...cloudEnv })
 if (!bundleCarries(readFileSync('out/main/index.js', 'utf8'), clientId)) {
   fail('The build doesn\'t carry the Google app. Check the __CRANKHOG_GOOGLE_APP__ define in electron.vite.config.ts.')
 }

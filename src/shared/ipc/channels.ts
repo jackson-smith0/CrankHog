@@ -69,8 +69,27 @@ export const INVOKE_CHANNELS = [
   'remote.stop',
   'remote.status',
   'remote.kick',
+  'mcp.status',
+  'mcp.installDesktop',
+  'mcp.ready',
+  'mcp.result',
+  'groupRide.set',
+  'groupRide.status',
+  'cloud.status',
+  'cloud.sendCode',
+  'cloud.verifyCode',
+  'cloud.signOut',
+  'cloud.deleteMe',
+  'cloud.push',
+  'cloud.pull',
+  'cloud.fetch',
+  'cloud.putBlob',
+  'cloud.getBlob',
+  'cloud.removeBlobs',
+  'cloud.syncMain',
+  'community',
 ] as const
 
 export const SEND_CHANNELS = ['live.publish'] as const
 
-export const EVENT_CHANNELS = ['app.log', 'settings.changed', 'ble.chooser', 'ble.chosen', 'power.suspend', 'uploads.changed', 'google.calendar.changed', 'update.status', 'ai.stream.delta', 'ai.stream.end', 'live.broadcast', 'ride.command'] as const
+export const EVENT_CHANNELS = ['app.log', 'settings.changed', 'ble.chooser', 'ble.chosen', 'power.suspend', 'uploads.changed', 'google.calendar.changed', 'update.status', 'ai.stream.delta', 'ai.stream.end', 'live.broadcast', 'ride.command', 'mcp.call', 'mcp.status', 'groupRide.state', 'cloud.status'] as const

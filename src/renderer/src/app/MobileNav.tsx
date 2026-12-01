@@ -6,11 +6,13 @@ import { DeviceStatusBar } from '../features/devices/DeviceStatusBar'
 import { openBugReport } from '../features/support/open'
 import { hasBikeFund } from '@core/support/bike-fund'
 import { BikeFundDialog } from '../features/support/BikeFund'
+import { AccountDialog, AccountRow } from '../features/account/AccountButton'
 import { chooseRide } from '../features/ride/setup'
 import { useRide } from '../stores/ride'
 import { Dialog } from '../ui/Dialog'
 import { cn } from '../ui/cn'
 import { NAV } from './nav'
+import { useNavItems } from './use-nav'
 
 // Phone layout (under the md breakpoint; the Mac window never gets that
 // narrow): a top bar with the wordmark and device chips, and a bottom tab
@@ -18,7 +20,6 @@ import { NAV } from './nav'
 
 const TABS = new Set(['/', '/workouts', '/coach'])
 const [left, right] = [NAV.filter((n) => TABS.has(n.to)).slice(0, 2), NAV.filter((n) => TABS.has(n.to)).slice(2)]
-const MORE = NAV.filter((n) => !TABS.has(n.to))
 
 export function MobileTopBar() {
   return (
@@ -57,7 +58,10 @@ function MobileRideTab() {
 export function MobileTabBar() {
   const [more, setMore] = useState(false)
   const [fund, setFund] = useState(false)
+  const [account, setAccount] = useState(false)
   const path = useRouterState({ select: (s) => s.location.pathname })
+  const MORE = useNavItems().filter((n) => !TABS.has(n.to))
+  const waiting = MORE.reduce((n, m) => n + m.badge, 0)
   const inMore = MORE.some((n) => path.startsWith(n.to))
   const tab = ({ to, label, icon: Icon }: (typeof NAV)[number]) => (
     <Link key={to} to={to} activeOptions={{ exact: to === '/' }} className={tabClass} activeProps={tabActive}>
@@ -72,13 +76,16 @@ export function MobileTabBar() {
         <MobileRideTab />
         {right.map(tab)}
         <button type="button" onClick={() => setMore(true)} className={cn(tabClass, inMore && 'text-ink [&>svg]:text-accent')}>
-          <Menu className="size-5" aria-hidden />
+          <span className="relative">
+            <Menu className="size-5" aria-hidden />
+            {waiting > 0 && <span className="absolute -right-1 -top-1 size-2 rounded-full bg-accent" aria-label={`${waiting} waiting`} />}
+          </span>
           More
         </button>
       </nav>
       <Dialog open={more} onOpenChange={setMore} title="More">
         <div className="grid grid-cols-2 gap-2">
-          {MORE.map(({ to, label, icon: Icon }) => (
+          {MORE.map(({ to, label, icon: Icon, badge }) => (
             <Link
               key={to}
               to={to}
@@ -88,6 +95,7 @@ export function MobileTabBar() {
             >
               <Icon className="size-4 text-accent" aria-hidden />
               {label}
+              {badge > 0 && <span className="ml-auto rounded-full bg-accent px-1.5 text-[10px] font-semibold leading-4 text-on-accent">{badge}</span>}
             </Link>
           ))}
           <button
@@ -112,9 +120,17 @@ export function MobileTabBar() {
               <Bike className="size-4" aria-hidden /> Bike fund
             </button>
           )}
+          <AccountRow
+            onClick={() => {
+              setMore(false)
+              setAccount(true)
+            }}
+            className="col-span-2 rounded-xl border border-line bg-panel-2 px-3 py-3"
+          />
         </div>
       </Dialog>
       <BikeFundDialog open={fund} onOpenChange={setFund} />
+      <AccountDialog open={account} onOpenChange={setAccount} />
     </>
   )
 }

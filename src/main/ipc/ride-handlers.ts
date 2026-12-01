@@ -1,5 +1,6 @@
 import { app, BrowserWindow, clipboard, ClipboardItem, dialog, nativeImage, powerMonitor, powerSaveBlocker, shell } from 'electron'
-import { join } from 'node:path'
+import { existsSync } from 'node:fs'
+import { basename, join } from 'node:path'
 import { parseJournal } from '@core/ride/journal'
 import { isAllowedExternal, isInside, isJpeg, sanitizeFileName, writeInto } from '../files/files'
 import type { JournalStore } from '../ride/journal-store'
@@ -93,9 +94,12 @@ export function registerRideHandlers(deps: { journal: JournalStore; settings: Se
     return { path: res.filePath }
   })
   handle('files.reveal', ({ path }) => {
+    // A ride synced from another Mac names that Mac's folder: its FIT file came
+    // along to this Mac's export folder under the same name (cloud/files-sync.ts).
+    const here = existsSync(path) ? path : join(exportDir(), basename(path))
     // Only reveal files inside our export folder or userData.
-    if (!path.startsWith(exportDir()) && !path.startsWith(app.getPath('userData'))) return { ok: false }
-    shell.showItemInFolder(path)
+    if (!here.startsWith(exportDir()) && !here.startsWith(app.getPath('userData'))) return { ok: false }
+    shell.showItemInFolder(here)
     return { ok: true }
   })
   handle('files.listFits', async () => {

@@ -1,0 +1,179 @@
+import { useState } from 'react'
+import { useNavigate } from '@tanstack/react-router'
+import { Check, Copy, UserPlus, X } from 'lucide-react'
+import { formatFriendCode } from '@core/community/boards'
+import type { AddFriendResult, FriendRow } from '@cloud/community'
+import { community } from '../../community/client'
+import { refreshCommunity, useCommunity } from '../../community/runtime'
+import { useSettings } from '../../stores/settings'
+import { Button } from '../../ui/Button'
+import { Field, Input, Section } from '../../ui/form'
+import { Empty, RiderFace } from './shared'
+
+const SAID: Record<AddFriendResult, string> = {
+  requested: 'Request sent. They’ll see it in Community → Friends.',
+  accepted: 'You’re friends now: they had already asked.',
+  pending: 'You’ve already asked them. It’s up to them now.',
+  already: 'You’re already friends.',
+  self: 'That’s you.',
+  not_found: 'No CrankHog rider with that email or code. They need to sign in to the app once first.',
+  no_profile: 'Give it a moment: your profile is still on its way up. Try again shortly.',
+}
+
+function FriendLine({ f, children }: { f: FriendRow; children: React.ReactNode }) {
+  return (
+    <li className="flex items-center gap-3 py-2" data-testid={`friend-${f.direction}`}>
+      <RiderFace rider={f} />
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-sm font-semibold">{f.name}</div>
+        {f.direction === 'friend' && f.ftpW && f.weightKg ? (
+          <div className="text-xs text-ink-faint">
+            FTP {f.ftpW} W, {(f.ftpW / f.weightKg).toFixed(2)} W/kg
+          </div>
+        ) : null}
+      </div>
+      <div className="flex shrink-0 gap-1">{children}</div>
+    </li>
+  )
+}
+
+/** Your friend code, adding friends, requests either way, and your friends. */
+export function FriendsTab() {
+  const navigate = useNavigate()
+  const profile = useCommunity((s) => s.profile)
+  const friends = useCommunity((s) => s.friends)
+  const share = useSettings((s) => s.community.shareRides)
+  const [who, setWho] = useState('')
+  const [msg, setMsg] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const [removing, setRemoving] = useState<string | null>(null)
+
+  const act = async (fn: () => Promise<unknown>) => {
+    setBusy(true)
+    try {
+      await fn()
+      await refreshCommunity()
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const add = () =>
+    act(async () => {
+      const r = await community.addFriend(who.trim())
+      setMsg(SAID[r])
+      if (r === 'requested' || r === 'accepted') setWho('')
+    })
+  const copy = async () => {
+    if (!profile) return
+    await navigator.clipboard.writeText(formatFriendCode(profile.friendCode)).catch(() => undefined)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 1500)
+  }
+
+  const incoming = friends.filter((f) => f.direction === 'incoming')
+  const outgoing = friends.filter((f) => f.direction === 'outgoing')
+  const mates = friends.filter((f) => f.direction === 'friend')
+
+  return (
+    <div className="space-y-6">
+      {profile?.displayName === 'Rider' && (
+        <div className="rounded-xl border border-accent/40 bg-accent/5 px-4 py-3 text-sm">
+          Friends see you as “Rider”.{' '}
+          <button type="button" className="text-accent underline underline-offset-2" onClick={() => void navigate({ to: '/settings', search: { tab: 'athlete' } })}>
+            Add your name and a photo
+          </button>{' '}
+          in Athlete &amp; FTP.
+        </div>
+      )}
+
+      <Section title="Add a friend" description="By the email they signed in with, or their friend code. They get a request to accept.">
+        <Field label="Your friend code" hint="Give it to a friend so they can add you.">
+          <div className="flex items-center gap-2 pt-1">
+            <span className="font-display text-2xl font-bold tracking-widest" data-testid="friend-code">
+              {profile ? formatFriendCode(profile.friendCode) : '…'}
+            </span>
+            <Button size="sm" variant="ghost" disabled={!profile} onClick={() => void copy()}>
+              {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />} {copied ? 'Copied' : 'Copy'}
+            </Button>
+          </div>
+        </Field>
+        <Field label="Email or friend code">
+          <div className="flex flex-wrap gap-2">
+            <Input value={who} onChange={(e) => setWho(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && who.trim() && void add()} placeholder="friend@example.com or ABCD-EFGH" aria-label="Email or friend code" className="max-w-xs" />
+            <Button size="md" variant="primary" disabled={busy || !who.trim()} onClick={() => void add()} data-testid="add-friend">
+              <UserPlus className="size-4" /> Add
+            </Button>
+          </div>
+        </Field>
+        {msg && (
+          <div className="py-2 text-sm text-ink-dim" role="status">
+            {msg}
+          </div>
+        )}
+      </Section>
+
+      {incoming.length > 0 && (
+        <Section title="Requests for you">
+          <ul className="divide-y divide-line">
+            {incoming.map((f) => (
+              <FriendLine key={f.userId} f={f}>
+                <Button size="sm" variant="primary" disabled={busy} onClick={() => void act(() => community.answerFriend(f.userId, true))}>
+                  Accept
+                </Button>
+                <Button size="sm" variant="ghost" disabled={busy} onClick={() => void act(() => community.answerFriend(f.userId, false))}>
+                  Decline
+                </Button>
+              </FriendLine>
+            ))}
+          </ul>
+        </Section>
+      )}
+
+      <Section title={mates.length > 0 ? `Friends (${mates.length})` : 'Friends'}>
+        {mates.length === 0 && outgoing.length === 0 ? (
+          <Empty title="No friends yet">Add someone above. Once they accept, you see each other’s rides, boards and challenges.</Empty>
+        ) : (
+          <ul className="divide-y divide-line">
+            {mates.map((f) => (
+              <FriendLine key={f.userId} f={f}>
+                {removing === f.userId ? (
+                  <>
+                    <Button size="sm" variant="danger" disabled={busy} onClick={() => void act(() => community.removeFriend(f.userId)).then(() => setRemoving(null))}>
+                      Remove
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => setRemoving(null)}>
+                      Keep
+                    </Button>
+                  </>
+                ) : (
+                  <Button size="sm" variant="ghost" onClick={() => setRemoving(f.userId)} aria-label={`Remove ${f.name}`}>
+                    <X className="size-3.5" />
+                  </Button>
+                )}
+              </FriendLine>
+            ))}
+            {outgoing.map((f) => (
+              <FriendLine key={f.userId} f={f}>
+                <span className="self-center text-xs text-ink-faint">Asked</span>
+                <Button size="sm" variant="ghost" disabled={busy} onClick={() => void act(() => community.removeFriend(f.userId))}>
+                  Cancel
+                </Button>
+              </FriendLine>
+            ))}
+          </ul>
+        )}
+      </Section>
+
+      <p className="text-sm text-ink-dim" data-testid="sharing-link">
+        {share ? 'Your friends see your rides as you do in History.' : 'Your rides are hidden from your friends.'}{' '}
+        <button type="button" className="text-accent underline underline-offset-2" onClick={() => void navigate({ to: '/settings', search: { tab: 'community' } })}>
+          Change what they see
+        </button>{' '}
+        in Settings → Community.
+      </p>
+    </div>
+  )
+}

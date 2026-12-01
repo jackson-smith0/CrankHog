@@ -1,0 +1,123 @@
+// Cloud sync for the web and iPhone builds, which have no main process: the
+// page talks to Supabase itself (src/cloud/api.ts) and keeps the session in
+// localStorage. The channels match the Mac's (src/main/ipc/cloud-handlers.ts),
+// so the sync engine never knows which it has.
+import { CloudApi, toCloudError, type CloudConfig } from '@cloud/api'
+import type { CloudStatus, EventChannel, EventMap, InvokeChannel, InvokeReq, InvokeRes } from '@shared/ipc/contract'
+import { syncPhoneFiles } from '../cloud/phone-files'
+import { runCommunityOp } from '@cloud/community-ops'
+
+declare const __CRANKHOG_CLOUD__: CloudConfig | null | undefined
+
+/** Keys keep the 'freegaz.web.' prefix like every other key the web build stores. */
+const SESSION_PREFIX = 'freegaz.web.cloud.'
+
+const sessionStorageAdapter = {
+  getItem: (k: string) => {
+    try {
+      return localStorage.getItem(SESSION_PREFIX + k)
+    } catch {
+      return null
+    }
+  },
+  setItem: (k: string, v: string) => {
+    try {
+      localStorage.setItem(SESSION_PREFIX + k, v)
+    } catch {
+      // private mode: the session lasts this visit
+    }
+  },
+  removeItem: (k: string) => {
+    try {
+      localStorage.removeItem(SESSION_PREFIX + k)
+    } catch {
+      // ignore
+    }
+  },
+}
+
+export function webCloudConfig(): CloudConfig | null {
+  const c = typeof __CRANKHOG_CLOUD__ === 'undefined' ? null : __CRANKHOG_CLOUD__
+  return c?.url && c.key ? c : null
+}
+
+async function result<T extends object>(fn: () => Promise<T>): Promise<{ ok: boolean; error?: string; code?: string } & Partial<T>> {
+  try {
+    return { ok: true, ...(await fn()) }
+  } catch (e) {
+    const err = toCloudError(e)
+    return { ok: false, error: err.message, code: err.kind } as { ok: boolean; error?: string; code?: string } & Partial<T>
+  }
+}
+
+type CloudChannel = Extract<InvokeChannel, `cloud.${string}` | 'community'>
+type CloudHandlers = { [C in CloudChannel]: (req: InvokeReq<C>) => Promise<InvokeRes<C>> | InvokeRes<C> }
+
+export function webCloudHandlers(opts: {
+  fire: <E extends EventChannel>(event: E, payload: EventMap[E]) => void
+  deviceId: () => string
+  isNative: boolean
+  config?: CloudConfig | null
+}): CloudHandlers {
+  const config = opts.config === undefined ? webCloudConfig() : opts.config
+  let api: CloudApi | null = null
+  let status: CloudStatus = { available: config !== null, signedIn: false, email: null, syncing: false, lastSyncAt: null, lastError: null, held: [] }
+  const set = (patch: Partial<CloudStatus>) => {
+    status = { ...status, ...patch }
+    opts.fire('cloud.status', status)
+  }
+  const need = (): CloudApi => {
+    if (!config) throw new Error('This build has no cloud project.')
+    if (!api) {
+      api = new CloudApi(config, sessionStorageAdapter)
+      api.onAccountChange((a) => set({ signedIn: a !== null, email: a?.email ?? null }))
+      void api.account().then((a) => set({ signedIn: a !== null, email: a?.email ?? null }))
+    }
+    return api
+  }
+  if (config) need()
+
+  return {
+    'cloud.status': () => status,
+    'cloud.sendCode': ({ email }) => result(async () => (await need().sendCode(email), {})),
+    'cloud.verifyCode': ({ email, code }) =>
+      result(async () => {
+        const a = await need().verifyCode(email, code)
+        set({ signedIn: true, email: a.email, lastError: null })
+        return {}
+      }),
+    'cloud.signOut': () =>
+      result(async () => {
+        await need().signOut()
+        set({ signedIn: false, email: null })
+        return {}
+      }),
+    'cloud.deleteMe': () =>
+      result(async () => {
+        await need().deleteMe()
+        set({ signedIn: false, email: null, lastSyncAt: null })
+        return {}
+      }),
+    // The iPhone's own files (FIT exports) go up; there are no keys or tokens to sync here.
+    'cloud.syncMain': ({ allowDeletes }) =>
+      result(async () => {
+        if (!opts.isNative || !status.signedIn) return {}
+        set({ syncing: true })
+        try {
+          const { held } = await syncPhoneFiles(need(), opts.deviceId, new Set(allowDeletes ?? []))
+          set({ syncing: false, lastSyncAt: Date.now(), lastError: null, held })
+        } catch (e) {
+          set({ syncing: false, lastError: toCloudError(e).message })
+          throw e
+        }
+        return {}
+      }),
+    'cloud.push': ({ records }) => result(async () => ({ revs: [...(await need().push(records))] })),
+    'cloud.pull': ({ since, limit }) => result(async () => ({ records: await need().pull('data', since, limit) })),
+    'cloud.fetch': ({ kind, keys }) => result(async () => ({ records: await need().fetch(kind, keys) })),
+    'cloud.putBlob': ({ path, bytes }) => result(async () => (await need().putBlob(path, bytes), {})),
+    'cloud.getBlob': ({ path }) => result(async () => ({ bytes: await need().getBlob(path) })),
+    'cloud.removeBlobs': ({ paths }) => result(async () => (await need().removeBlobs(paths), {})),
+    community: (op) => result(async () => ({ data: await runCommunityOp(need().community, op) })),
+  }
+}

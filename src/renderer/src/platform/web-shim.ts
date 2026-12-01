@@ -4,11 +4,12 @@
 // simulator: always in dev, and with ?sim=1 in the built app. Services that
 // need the main process (Strava, AI keys, the file system) have in-browser
 // stand-ins.
-import type { EventChannel, EventMap, CrankHogBridge, InvokeChannel, InvokeReq, InvokeRes } from '@shared/ipc/contract'
+import type { EventChannel, EventMap, CrankHogBridge, GroupRideState, InvokeChannel, InvokeReq, InvokeRes } from '@shared/ipc/contract'
 import { AppSettingsSchema, DEFAULT_SETTINGS, mergeSettings, migrateStoredSettings, type AppSettings } from '@shared/settings'
 import { bugIssueUrl } from '@core/support/bug-report'
 import { demoMode } from './demo'
 import * as native from './native'
+import { webCloudHandlers } from './web-cloud'
 
 // Storage keys keep the old brand so the rename doesn't wipe an iPhone's
 // settings or lose a ride that was recording when the app updated.
@@ -25,6 +26,7 @@ function webOs(): string {
   return ua.match(/Mac OS X ([\d_]+)/)?.[1]?.replace(/_/g, '.') ?? 'unknown'
 }
 const JOURNAL_PREFIX = 'freegaz.web.journal.'
+const groupRideOff = (): GroupRideState => ({ status: 'off', route: null, riders: [], riding: false, hold: null, problem: null, retryAt: null })
 
 const ls = {
   get: (k: string) => {
@@ -75,6 +77,11 @@ export function createWebShim(): CrankHogBridge {
     for (const l of listeners.get(event) ?? []) l(payload)
   }
   let settings = loadSettings()
+  // This install's id for cloud sync, made once and kept with the settings.
+  if (!settings.cloud.deviceId) {
+    settings = mergeSettings(settings, { cloud: { deviceId: crypto.randomUUID() } })
+    ls.set(SETTINGS_KEY, JSON.stringify(settings))
+  }
   let wakeLock: { release(): Promise<void> } | null = null
 
   const handlers: Handlers = {
@@ -261,6 +268,16 @@ export function createWebShim(): CrankHogBridge {
     'remote.stop': () => ({ running: false, url: null, qrDataUrl: null, allowControl: false, clients: [] }),
     'remote.status': () => ({ running: false, url: null, qrDataUrl: null, allowControl: false, clients: [] }),
     'remote.kick': () => ({ ok: true }),
+    // Claude reaches the Mac app only
+    'mcp.status': () => ({ enabled: false, running: false, clients: 0, error: null, claudeCode: '' }),
+    'mcp.installDesktop': () => ({ ok: false, error: 'Claude works with the Mac app.' }),
+    'mcp.ready': () => ({}),
+    'mcp.result': () => ({}),
+    // Ride with others needs the Mac app: its connection lives in the main process
+    'groupRide.set': groupRideOff,
+    'groupRide.status': groupRideOff,
+    // Cloud sync talks to Supabase from the page here (there's no main process)
+    ...webCloudHandlers({ fire, deviceId: () => settings.cloud.deviceId, isNative: native.isNative() }),
     'power.keepAwake': async ({ on }) => {
       if (native.isNative()) {
         await native.keepAwake(on).catch(() => undefined)

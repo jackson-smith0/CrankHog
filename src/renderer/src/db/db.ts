@@ -12,6 +12,7 @@ import { adoptLegacyPlanWorkouts } from './legacy-plan'
 import type { SessionWorkout } from '@core/multisport/model'
 import { groupOfFitSport, type SportGroup } from '@core/sport/group'
 import type { Effort } from '@core/sport/load'
+import type { SyncEntry } from '@core/cloud/plan'
 import type { RideScoreRow } from '@core/progression/ride-score'
 
 export interface StoredWorkout {
@@ -111,6 +112,17 @@ export interface KvEntry {
   value: unknown
 }
 
+/**
+ * Cloud sync's memory of each record as it last synced (src/core/cloud/plan.ts),
+ * plus a few '#'-kinded rows of its own (the pull cursor, the account). Never
+ * synced and never in a backup: it describes this device's copy only.
+ */
+export type SyncStateRow = SyncEntry & {
+  /** Files only (the iPhone's Documents): size and modified time, so unchanged files aren't read again. */
+  size?: number
+  mtimeMs?: number
+}
+
 export class CrankHogDb extends Dexie {
   rides!: EntityTable<RideSummary, 'id'>
   rideStreams!: EntityTable<RideStreams, 'rideId'>
@@ -126,6 +138,7 @@ export class CrankHogDb extends Dexie {
   activities!: EntityTable<OtherActivity, 'id'>
   dayMarks!: EntityTable<DayMark, 'id'>
   sessionWorkouts!: EntityTable<SessionWorkout, 'id'>
+  syncState!: EntityTable<SyncStateRow, 'id'>
   rideScores!: EntityTable<RideScoreRow, 'rideId'>
 
   // The database name keeps the old brand for the same reason the app://
@@ -181,10 +194,14 @@ export class CrankHogDb extends Dexie {
             Object.assign(a, completeActivity(a))
           })
       })
-    // v7: each ride's progression score (src/core/progression/ride-score.ts).
-    // A derived cache, rebuilt from rideStreams when missing or stale, so it
-    // is never backed up and needs no upgrade.
+    // v7: cloud sync's state (src/renderer/src/cloud). Added alongside; nothing else changes.
     this.version(7).stores({
+      syncState: 'id, kind',
+    })
+    // v8: each ride's progression score (src/core/progression/ride-score.ts).
+    // A derived cache, rebuilt from rideStreams when missing or stale, so it
+    // is never backed up or synced, and needs no upgrade.
+    this.version(8).stores({
       rideScores: 'rideId',
     })
   }

@@ -14,8 +14,11 @@ export function registerIntegrationHandlers(deps: {
   exportDir: () => string
   /** A new Strava connection: rides upload automatically from then on (the rider can turn it off). */
   onStravaConnected?: () => void
+  /** Strava refused the refresh token: fetch the newest tokens from the cloud (another Mac may have rotated them). */
+  onStravaRefreshRefused?: () => Promise<void>
 }): UploadOutbox {
   const strava = new StravaClient(deps.secrets)
+  strava.refreshRefused = deps.onStravaRefreshRefused ?? null
   const intervals = new IntervalsClient(deps.secrets)
 
   const outbox = UploadOutbox.inDir(

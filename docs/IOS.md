@@ -12,6 +12,7 @@ an iPhone can drive a KICKR and read a heart-rate strap. No iPhone browser can.
 | Rides, workouts, journeys, history | yes | yes | yes |
 | FIT files | `~/Documents/CrankHog/Rides` | Files → On My iPhone → CrankHog → Rides | downloads |
 | Strava, intervals.icu, Google Calendar, AI | yes | not yet (keys need a safe store) | no |
+| Sync with your account (Settings → Account) | everything, keys and files included | rides, plans, settings; its own FIT files go up | rides, plans, settings |
 | Ride moments (pictures) | yes | no (no window capture) | no |
 | The Donald and Bibi | yes | hidden for now | yes |
 | Demo mode (simulated trainer) | `CRANKHOG_SIM=1` | Devices → Try demo mode | Devices → Try demo mode |
@@ -80,7 +81,7 @@ npm run ios:release
 
 Paste this into **App Review Information → Notes**:
 
-> CrankHog controls Bluetooth smart bike trainers (FTMS, e.g. Wahoo KICKR) and reads heart-rate straps. To try it without a trainer, open the Devices tab (More → Devices) and tap **Try demo mode**: a simulated trainer and heart-rate strap connect. Then tap **Ride → Workout**, pick any workout and tap **Ride it**. The workout plays, the coach rides alongside, and the journey map moves (turn on journeys in Settings → Journeys first). No account or sign-in is needed. Nothing leaves the device.
+> CrankHog controls Bluetooth smart bike trainers (FTMS, e.g. Wahoo KICKR) and reads heart-rate straps. To try it without a trainer, open the Devices tab (More → Devices) and tap **Try demo mode**: a simulated trainer and heart-rate strap connect. Then tap **Ride → Workout**, pick any workout and tap **Ride it**. The workout plays, the coach rides alongside, and the journey map moves (turn on journeys in Settings → Journeys first). No account or sign-in is needed. An optional account (Settings → Account, sign-in by emailed code) syncs the rider's own data between their devices; the app works the same without one, and Settings → Account → Delete my account deletes it.
 
 ### Listing
 
@@ -102,12 +103,18 @@ Paste this into **App Review Information → Notes**:
 - **Support URL:** https://crankhog.app
 - **Privacy policy URL:** required. A short page at https://crankhog.app/privacy (see the draft below).
 - **Age rating:** 17+, for frequent or intense profanity and crude humour (the Unhinged coach setting and the rude workouts).
-- **App Privacy:** "Data Not Collected". Everything stays on the device. Bug reports open a GitHub issue that the rider fills in and sends themselves.
+- **App Privacy:** with the optional account, no longer "Data Not Collected". Declare, all **linked to the user**, **not used for tracking**, purpose **App Functionality**:
+  - Contact Info → Email Address (the sign-in);
+  - Health & Fitness → Fitness (rides, workouts, heart rate);
+  - User Content → Photos (the rider's and custom coaches' pictures) and Other User Content (plans, notes, coach chat);
+  - Identifiers → User ID.
+  Only riders who sign in send anything. Bug reports open a GitHub issue that the rider fills in and sends themselves.
+- **Account deletion (5.1.1(v)):** Settings → Account → Delete my account deletes the account and its cloud copy from inside the app.
 - **Export compliance:** the app uses only standard HTTPS, already declared in Info.plist (`ITSAppUsesNonExemptEncryption = NO`).
 
 ### Privacy policy draft
 
-> CrankHog does not collect, store or share any personal data. Your rides, workouts, settings and profile are stored only on your device. CrankHog has no accounts, no analytics and no ads. Bluetooth is used only to connect to your trainer and sensors. If you choose to report a bug, the app opens a GitHub issue in your browser, and nothing is sent unless you submit it yourself.
+> CrankHog stores your rides, workouts, settings and profile on your device. If you choose to sign in to a CrankHog account, the same data is also stored in your account (hosted on Supabase) so it can sync between your devices; your email address is used only to sign you in. Keys and tokens you add on a Mac are stored encrypted. You can delete your account and everything in it from Settings → Account at any time. CrankHog has no analytics and no ads, and never sells or shares your data. Bluetooth is used only to connect to your trainer and sensors. If you choose to report a bug, the app opens a GitHub issue in your browser, and nothing is sent unless you submit it yourself.
 
 ### Review risks to decide before submitting
 

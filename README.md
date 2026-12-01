@@ -9,17 +9,17 @@
 
 You bought the smart trainer. You bought the bike. You turned a corner of the garage into a pain cave, complete with a fan older than your car. Then an app asked for a monthly subscription so you could pedal. In your garage. On the trainer you already paid for. Going nowhere.
 
-CrankHog is free. No subscription, no "Premium" tier, no annual plan with the cancel button hidden four menus deep, and no "your trial has ended" email on the morning of your FTP test. ERG, workouts, FTP tests, routes, the builder, the charts and a coach who will call you a statue mid-interval: all of it, for the grand total of nothing. The only thing it charges is your legs.
+CrankHog is free. No subscription, no "Premium" tier, no annual plan with the cancel button hidden four menus deep, and no "your trial has ended" email on the morning of your FTP test. ERG, workouts, FTP tests, routes, the builder, the charts, a training calendar, a plan for your race and a coach who will call you a statue mid-interval, then rewrite your week when you whine about it: all of it, for the grand total of nothing. The only thing it charges is your legs.
 
-It's a data-obsessed indoor cycling trainer for macOS, and [for your phone](#on-your-phone). It drives your smart trainer in ERG, level, slope or heart-rate mode, plays and builds structured workouts, runs an FTP test that actually saves your FTP, rides real routes, and records every second on your Mac as a FIT file. Your rides stay yours.
+It's a data-obsessed indoor cycling trainer for macOS, and [for your phone](#on-your-phone). It drives your smart trainer in ERG, level, slope or heart-rate mode, plays and builds structured workouts, runs an FTP test that actually saves your FTP, rides real routes, and records every second on your Mac as a FIT file. Around the riding, it keeps a training calendar with your runs, swims and squash games next to your rides, builds plans that count back from race day, and, with an AI provider you pick, gives you a coach who rearranges your week when life gets in the way. Your rides stay yours.
 
-<p align="center"><img src="docs/screenshots/home.png" alt="Home: a velodrome seen from above with this week's rides lapping it, the Drill Sergeant shouting from the infield through a megaphone, and a headline that reads your week" width="900"></p>
+<p align="center"><img src="docs/screenshots/home.png" alt="Home: a velodrome seen from above with this week's rides lapping it, the Drill Sergeant shouting from the infield through a megaphone, a headline that reads your week, a suggested workout and a countdown to the next race" width="900"></p>
 
 > CrankHog is not affiliated with or endorsed by FulGaz, Zwift, TrainerRoad or Wahoo. Product names are trademarks of their owners.
 
 ## A quick tour
 
-**Home is a velodrome.** Every ride this week puts a rider on the boards (with your face, if you add a photo), and harder rides lap faster. Your coach stands in the infield with a megaphone, yelling at you to get on the bike. Haven't ridden yet this week? Another coach is already doing laps, and yours will make sure you hear about it.
+**Home is a velodrome.** Every ride this week puts a rider on the boards (with your face, if you add a photo), and harder rides lap faster. Your coach stands in the infield with a megaphone, yelling at you to get on the bike. Haven't ridden yet this week? Another coach is already doing laps, and yours will make sure you hear about it. Under the headline: a workout picked for how tired you are, and a countdown to your next race.
 
 **Pick a ride and go.** One big button, four choices, no forty-tab dashboard to decode before your warm-up.
 
@@ -38,11 +38,23 @@ It's a data-obsessed indoor cycling trainer for macOS, and [for your phone](#on-
 
 <p align="center"><img src="docs/screenshots/coach.png" alt="Coach settings: the personas, a sample line, spice from gentle to feral, and profanity from clean to unhinged" width="900"></p>
 
-**Workouts you can see before they hurt you,** on three shelves: CrankHog's own workouts, your Custom ones, and your Training plans.
+**Then the coach does your admin.** With an AI provider on, tell your coach work is eating you alive and you get a card back: Tuesday's intervals become an easy spin, the swim moves up a day, Friday turns into a travel day. Every change comes with its reason and the session before and after. Nothing moves until you press **Apply**, and **Undo** puts it all back.
+
+<p align="center"><img src="docs/screenshots/coach-chat.png" alt="The coach chat: the rider says work is busy and they're away Friday; the Drill Sergeant answers with a card of three changes, each with its reason, and the calendar before and after, waiting for Apply" width="900"></p>
+
+**And writes the whole plan.** Ask for a plan for your race. The coach asks what it needs to know (your days, your hours, your pool, what hurts), then drafts every week: phases and recovery weeks, hours of each sport, and every session with its steps. Say "less swimming" and it rewrites only the weeks that change. Accept it and it lands on your calendar, counted back from race day. Got a plan from a human coach? Drop in the spreadsheet, Word file or PDF, and your AI reads it into sessions you check before anything is saved.
+
+<p align="center"><img src="docs/screenshots/coach-plan.png" alt="A draft plan in the coach chat: twelve weeks to an Olympic triathlon, a bar for each week's hours, base, build, peak and taper with their key sessions, hours of each sport, and week one's sessions" width="900"></p>
+
+**A calendar for the whole week, not just the rides.** Every planned workout shows its length, load and shape; done turns green and missed turns red. Runs, swims and squash come in from your watch's FIT files or intervals.icu, or you log them by hand, and each week adds up your ride, run, swim and other time against the plan. Drag a session to another day, mark your races and days off, and Google Calendar follows along.
+
+<p align="center"><img src="docs/screenshots/calendar.png" alt="The Calendar a month ahead: the triathlon plan's swims, rides and runs on their days, each with its length and load, and beside every week its planned time by sport and the fitness, fatigue and form it leads to" width="900"></p>
+
+**Workouts you can see before they hurt you.** Bike, Run and Swim each get a tab, and Bike has three shelves: CrankHog's own workouts, your Custom ones, and your Training plans.
 
 <p align="center">
-  <img src="docs/screenshots/workouts.png" alt="The Workouts page on its CrankHog workouts tab: every workout drawn as its power profile at your FTP, with Custom workouts and Training plan tabs beside it" width="440">
-  <img src="docs/screenshots/training-plan.png" alt="The Training plan tab: three workouts numbered in order, with arrows to reorder them" width="440">
+  <img src="docs/screenshots/workouts.png" alt="The Workouts page with its Bike, Run and Swim tabs, on the CrankHog workouts shelf: every workout drawn as its power profile at your FTP, with Custom workouts and Training plan beside it" width="440">
+  <img src="docs/screenshots/training-plan.png" alt="The Training plan tab: the Lakeside Olympic plan, its training days, counted back from race day, and its workouts in order" width="440">
 </p>
 
 **And some workouts your old app would never have shipped.** The CrankHog shelf includes eight rude ones, where the power chart is the joke. The Bird is four knuckles at threshold and a middle finger at 150 % FTP. Mount Stupid is the Dunning-Kruger curve. Stairway to Hell has no landing. Liar Liar says "last one" seven times. Sawtooth Motherfucker is exactly what it sounds like. The cues swear, bleeped to match your profanity setting.
@@ -52,6 +64,10 @@ It's a data-obsessed indoor cycling trainer for macOS, and [for your phone](#on-
 **A builder for the ones nobody has written yet.** Drag blocks, type intervals.icu text, or describe it and let the AI write it. File it under Custom workouts or straight into your plan.
 
 <p align="center"><img src="docs/screenshots/builder.png" alt="The builder: name, author and folder, live TSS, IF and zones, blocks you drag and resize, and export to Zwift" width="900"></p>
+
+**Runs and swims get a builder too.** Sections and repeats, lengths in time or distance, and targets in heart rate, pace, or a percent of your threshold pace or CSS, with the time and load worked out as you go. Or type it as text and watch it turn into steps, or describe it and let the AI write it.
+
+<p align="center"><img src="docs/screenshots/builder-run.png" alt="The run builder: Threshold 5x5 in warm-up, main set and cool-down sections, each step with its length and a heart-rate or threshold-pace target, and the session's time and load beside it" width="900"></p>
 
 **Real roads, real gradients.** Import a GPX and the trainer climbs when the road does. Race a ghost of your last attempt if you're feeling brave.
 
@@ -80,7 +96,7 @@ It's a data-obsessed indoor cycling trainer for macOS, and [for your phone](#on-
 - **Journeys** (Settings → Journeys, off by default).
   - **Where to?** on the ride screen: a random famous start, a particular one, the journey you're on, a new grand journey, or any GPX you imported.
   - Distance comes from your power, weight and bike through the same physics as route rides. Real terrain slows you on the climbs; flat is watts to distance only. No power, no progress.
-  - A mini map on the ride screen with today's trail, a whole-journey view, and the next town ("Lyon in 41 km"). It draws the road itself, with no map tiles, so nothing leaves your Mac.
+  - A map on the ride screen, sharing a panel with the ride-along: tabs switch between your coach on the road, the map, and the map in 3D, where the camera rides up the climb behind you. It shows today's trail, the whole journey, the road coloured by grade, and the next town ("Lyon in 41 km"). The map is OpenFreeMap with hill shading and terrain from the AWS Terrain Tiles, so those services see which part of the world is on screen. Your own imported routes stay off it unless you say otherwise, and **Real map: Off** draws the road on its own, with nothing downloaded. Offline, it falls back to the drawn road.
   - The FIT file gets the road as GPS, so Strava draws the map. It stays a virtual ride, so you can't take anyone's real-world KOM. The title and description say where you went ("Paris → Rome, day 9: 38.4 km today, 312 of 1421 km"). You can turn the map off.
   - Multi-day journeys keep their progress, celebrate halfway and the finish, and end with a card showing the whole road. Simulated rides never move them.
 - **Workouts.**
@@ -121,8 +137,11 @@ It's a data-obsessed indoor cycling trainer for macOS, and [for your phone](#on-
 - **Training plan tab.** **Plans and calendar** to build plans and put them on the calendar, or **Browse workouts** to search and filter a plan's workouts, numbered in plan order, and ride any of them.
 - **Training plans.** **Add a training plan** asks what you're training for and when, then:
   - **Import your workout files.** They go in in file-name order, and a file named `YYYY-MM-DD_name` goes on that day.
+  - **Import a plan document.** A coach's plan as a spreadsheet (.csv, .xlsx, .xls, .ods, .tsv), a Word file, a PDF, or text or Markdown. Your AI provider reads it into sessions: CrankHog says where the document's text is going and sends nothing until you press **Send it and read it**, and nothing else goes with it. No AI? **Download the template**, write one session a row, and it's read on your computer with no AI at all, on the Mac, the web and the iPhone. Either way, the review lists every session by day, sport and length, anything it couldn't read and why, and the race it found, before anything is saved. A race the document names goes on your calendar as an A event, and the plan counts back from it. A scanned PDF is a picture of the page and can't be read.
   - **Build a plan for me.** A few questions (hours a week, the days you ride, your long-ride day, raise FTP, build endurance, or the event, whether all-round, climbing, time trial or criterium), then a week-by-week plan: base, build, specialty and a taper into your event, with a recovery week every fourth week and a ramp test to start. CrankHog builds it from its own workouts, or your AI plans the weeks and writes any workout the library is missing.
   - **Start empty** and pick workouts from your library.
+
+  Or ask the coach for one in the chat, for any sport, triathlon included: see **Coach chat** below.
 
   A plan is its workouts in order, the days you ride and its dates: a start date, or a race date it counts back from, so its last workout is the ride day before the race. Put it on the calendar, and every change re-lays it; workouts you've ridden stay where they were.
 - **A builder like zwofactory.com**, with blocks you can grab:
@@ -136,7 +155,7 @@ It's a data-obsessed indoor cycling trainer for macOS, and [for your phone](#on-
 - **Import and export:**
   - `.zwo`, `.mrc`, `.erg` and intervals.icu text;
   - **Export to Zwift** drops the file straight into Zwift's Custom Workouts.
-- **Optional AI.** "45 minutes of over-unders, finish with sprints" becomes a workout you can edit.
+- **Optional AI.** "45 minutes of over-unders, finish with sprints" becomes a workout you can edit, and "10 x 100 at CSS, drills in the warm-up" a swim, in your pool's lengths.
 - **Runs and swims too.** The builder's Run and Swim tabs build sessions step by step: sections and repeats, lengths in time or distance, and targets in heart rate, pace, or a percent of threshold pace or CSS, with the time and load worked out as you go. Or type them in the session format in Text mode.
 
 **Coaching**
@@ -145,7 +164,7 @@ It's a data-obsessed indoor cycling trainer for macOS, and [for your phone](#on-
   - Fat Guy, Shrek, Slender Man, The Thing Under the Trainer (it screams), Mr. Bananas the chimp, Angry Goose, LinkedIn Guy, The Infomercial Host, The Nature Narrator and Gen Z Intern;
   - parodies of famous voices: **Bibi**, **The Donald**, **Hillary**, **Barack**, **Charlie Kirk**, **Elizabeth Holmes**, **Iron Mike**, **Eric Andre** and **DJ Khaled**.
   - The iPhone app leaves out the parodies of real people, Shrek and Slender Man.
-- **Your own coach.** Give them a name, a photo, a description of who they are and, if you like, lines of your own for the moments you pick. With an AI provider on, the AI writes their ride lines from the description and plays them in the coach chat. The same one rule applies.
+- **Your own coach.** Give them a name, a photo, a description of who they are and, if you like, lines of your own for the moments you pick. With an AI provider on, the AI writes their ride lines from the description and plays them in the coach chat. A master prompt of up to 8,000 characters tells them what to always keep in mind in chats, debriefs and the fitness overview: your race, your injuries, your week, how you like to be coached. **Notes for every coach** in Settings does the same whoever you pick. The same one rule applies.
 - **The ride-along.** Your coach bikes next to you on a little road on the ride screen, pacing at your target. Ease off and they ride away; push and you drop them. Their lines pop up in a speech bubble. Fold it to a strip, or turn it off.
 - **Caricatures for Bibi and The Donald.** A photo bobblehead on a little bike rides along and talks.
   - Bibi switches between three public photos, The Donald between four. The Donald's long red tie streams in the wind.
@@ -156,6 +175,9 @@ It's a data-obsessed indoor cycling trainer for macOS, and [for your phone](#on-
 - **Mute** from the ride screen, or press `C`. Safety prompts still come through.
 - **Voice.** Lines are spoken with a macOS voice, and the music is lowered while the coach talks.
 - **Coach chat.** With an AI provider on, ask your coach about your training and they answer in character, at your spice and profanity levels.
+  - **Ask for changes.** "Move Tuesday's ride to Thursday", "make me a 45-minute workout that hurts", "I'm sick till Friday", "log squash, 1 h, hard", "my FTP is 262 now", "I'm wrecked, lighten next week". The coach proposes, and you get a plain card: what changes and why, each session's time, distance and load before and after, and the calendar before and after. Say how you feel (tired, sore, short on time, fresh) and the coach may suggest changes of its own, as a card too. Nothing happens until you press **Apply**, and **Undo** puts it all back. A workout the coach makes lands in Custom workouts (runs and swims with your sessions), with **Open in the builder**.
+  - **Ask for a plan.** "Make me a plan for a full Ironman in 36 weeks." The coach asks about you first: your volume per sport, hours a week, which days and how long, long ride and long run days, pool, injuries, other races, time away. It skips what CrankHog already knows. Then it drafts the plan for you to review: phases with recovery weeks, hours a week of each sport, key sessions, and every session week by week, steps and all. Say what to change ("less swimming", "long ride on Sunday", "I'm away weeks 12 to 13") and it revises. Accept it and every session goes on its day, bike workouts as ERG workouts, the race as an A event, and the plan counts back from the race if it moves. Later changes ("lighten next week") come as cards to apply.
+- **Claude Desktop and Claude Code.** Turn on **Claude** in **Settings → AI** and add CrankHog to Claude with one click (Claude Desktop) or one command (Claude Code). Then ask Claude about your training, have it move sessions, write workouts, mark days off or set your FTP, or build a whole plan with you and save it on your calendar. It uses your Claude plan, so CrankHog needs no API key for it. Claude asks before each change, and **Settings → AI** lists every change Claude made, each with **Undo**. Turn off **Claude can make changes** and Claude only reads. CrankHog has to be open; Claude opens it when it needs it.
 - **One rule.** No coach ever tells you to hurt yourself. Everything else is fair game, so pick the spice and the language with care. If your heart rate looks wrong, or you stop suddenly in a hard effort, every coach turns supportive.
 
 **Your history**
@@ -232,8 +254,8 @@ Apple doesn't let any iPhone browser use Bluetooth devices, so the iPhone app ca
 
 **Good to know**
 
-- The phone app keeps its rides in that phone's browser, separate from the Mac app. Use **Settings → Data & backup** to move a backup zip between them.
-- AI coaching and Strava upload need the Mac app, because they keep their keys and tokens on the Mac. On the phone, the coaches use their built-in lines.
+- The phone app keeps its rides in that phone's browser, separate from the Mac app. Sign in to your account (**Settings → Account**) on both and they sync; or use **Settings → Data & backup** to move a backup zip between them.
+- AI coaching, Google Calendar and Strava upload need the Mac app, because they keep their keys and tokens on the Mac. On the phone, the coaches use their built-in lines, and a plan document comes in through the template.
 - It updates itself: the next time it opens online, it loads the latest version.
 
 ## First ride
@@ -262,21 +284,21 @@ Apple doesn't let any iPhone browser use Bluetooth devices, so the iPhone app ca
 
 **Strava.** Strava only lets each user connect their own API app, and since June 2026 creating one needs a **Strava subscription**.
 1. Go to [strava.com/settings/api](https://www.strava.com/settings/api) and create an app. Set **Authorization Callback Domain** to `127.0.0.1`.
-2. In CrankHog, open **Settings → Strava & sync**. Paste the app's Client ID and Client Secret, press **Connect**, and approve in your browser.
+2. In CrankHog, open **Settings → Integrations**. Paste the app's Client ID and Client Secret, press **Connect**, and approve in your browser.
 3. Turn on auto-upload if you like. Rides go up as Virtual Rides and are marked as trainer rides.
 
 CrankHog only uploads. It never reads your Strava data. Without a subscription, use **Strava upload** on any ride: it opens Strava's upload page and shows you the FIT file to drag in.
 
-**Ride moments.** Every ride also saves two pictures next to its FIT file: your hardest 30 seconds, and a coach line picked at random, speech bubble included. They show the ride-along, the big numbers and the workout chart, like the shots Zwift adds to your post. Strava only lets partner apps attach photos, so CrankHog can't add them itself. The saved-ride card has **Copy** and **Open on Strava**, so adding one takes a paste. Turn them off in **Settings → Strava & sync**.
+**Ride moments.** Every ride also saves two pictures next to its FIT file: your hardest 30 seconds, and a coach line picked at random, speech bubble included. They show the ride-along, the big numbers and the workout chart, like the shots Zwift adds to your post. Strava only lets partner apps attach photos, so CrankHog can't add them itself. The saved-ride card has **Copy** and **Open on Strava**, so adding one takes a paste. Turn them off in **Settings → Integrations**.
 
-**intervals.icu.** Paste your API key and athlete ID (from intervals.icu → Settings → Developer) in **Settings → Strava & sync**.
+**intervals.icu.** Paste your API key and athlete ID (from intervals.icu → Settings → Developer) in **Settings → Integrations**.
 - **Completed activities.** Turn on **Completed activities** there, and the runs, swims, squash games and outdoor rides your Garmin records show on the Calendar. They count in weekly volume by sport and in fitness. CrankHog checks at launch and every two hours, and the Calendar has **Refresh activities**.
 - **Garmin first.** Connect your Garmin to intervals.icu directly (on intervals.icu: Settings, Connections). Activities intervals.icu got from Strava can't be passed on, and CrankHog still never reads Strava itself.
-- **Kept out of the AI.** Activities from intervals.icu are never sent to the AI.
+- **And the AI.** Activities and planned workouts from intervals.icu go to your AI provider with your coach chat, like everything else kept in CrankHog. Nothing from Strava ever does, since intervals.icu never passes Strava activities on.
 - **Planned sessions to your watch.** Open a planned run or swim on the Calendar and press **Send to intervals.icu**. intervals.icu reads the steps and puts the workout on your Garmin, if your Garmin connection there allows planned workouts. Moving or removing the session in CrankHog changes it there too. **Import from intervals.icu** brings the runs and swims you plan there onto CrankHog's calendar.
 
-**Google Calendar.** Open **Settings → Strava & sync** and press **Sign in with Google**.
-- **What you get.** CrankHog makes a calendar named CrankHog in your Google account and keeps it matching your plan: every planned workout and session from 30 days ago onward, as an all-day event with its length, TSS or load, and notes. Runs, swims and other sessions also carry their whole `.txt` file, header lines and steps, as you imported it. Add, move, rename or remove one in CrankHog and Google follows within seconds, plans and intervals.icu imports included. Changes made while offline go across the next time CrankHog can reach Google.
+**Google Calendar.** Open **Settings → Integrations** and press **Sign in with Google**.
+- **What you get.** CrankHog makes a calendar named CrankHog in your Google account and keeps it matching your plan: every planned workout and session from 30 days ago onward, as an all-day event with its length, TSS or load, and notes. A ride's event lists its steps, so a workout the coach changes shows its new steps there too. Runs, swims and other sessions carry their whole `.txt` file, header lines and steps. Add, move, rename or remove one in CrankHog and Google follows within seconds, plans and intervals.icu imports included. Changes made while offline go across the next time CrankHog can reach Google.
 - **Only its own calendar.** CrankHog asks for permission to manage calendars it created, nothing else. Your other calendars and events are never read or touched. Events you add to the CrankHog calendar yourself are left alone.
 - **CrankHog is the plan.** Drag an event to another day in Google and it goes back to its day in CrankHog. Move it in CrankHog instead.
 - **Your own Google app.** Official builds carry CrankHog's own Google app, so you just sign in. A build without it (a local build, or a fork) shows a short setup: make a free Google Cloud project, enable the Calendar API, create a *Desktop app* OAuth client, and paste its client ID and secret.
@@ -292,11 +314,21 @@ CrankHog only uploads. It never reads your Strava data. Without a subscription, 
 - **Grok (xAI):** an API key from [console.x.ai](https://console.x.ai).
 - **Ollama:** runs on your Mac with no key. Install it from [ollama.com](https://ollama.com) and pull a model.
 
-Keys are encrypted with your macOS Keychain and never reach the app's UI process. The AI only ever sees rides recorded on this Mac: never anything from Strava, and never activities synced from intervals.icu.
+Claude, OpenAI and Grok propose changes and plans with their own tool calls. With Ollama any local model can, though a small one may struggle to write a long plan.
+
+**Claude Desktop and Claude Code** use CrankHog through its add-on rather than an API key: turn on **Claude** under **Settings → AI**, then click **Add to Claude Desktop**, or run the command shown there once in Terminal for Claude Code (it needs Node.js). Only apps running on this Mac under your account can reach it. Claude gets what the coach chat gets: never your name, and never anything from Strava.
+
+Keys are encrypted with your macOS Keychain and never reach the app's UI process.
+
+**What the AI sees.** With each chat message it gets what's kept in CrankHog, fresh: your rides, runs, swims and other sports (activities from intervals.icu included), your plans and the week you're in, the calendar from four weeks back to up to twelve ahead, races, days off, and your custom coach's master prompt and your notes for every coach. A ride debrief gets that ride, and the fitness overview your fitness numbers, each with the master prompt and notes. A plan document goes only when you import one, on its own. Your name never leaves your Mac, and nothing from Strava ever goes to the AI.
 
 ## Your data
 
-Everything stays on this Mac. Rides live in the app's database, plus a FIT file per ride in `~/Documents/CrankHog/Rides`; you can change that folder, for example to one in iCloud Drive for free sync. **Settings → Data & backup** saves or restores a full backup zip, or scans the FIT folder to rebuild your history on a new Mac. Nothing leaves the machine unless you connect Strava, intervals.icu or Google Calendar, turn on an AI provider, or send a bug report. Google Calendar gets only the name, day and description of each planned session. The update check asks GitHub for the newest release and sends no data of yours.
+**Your account (optional).** Sign in under **Settings → Account** with your email and a 6-digit code (no password, no approval) and everything CrankHog keeps goes to your own account, and onto every Mac, iPhone or browser you sign in on: rides and their recordings, workouts, plans, the calendar, settings, and on a Mac your keys and tokens (encrypted in Supabase Vault) and the files in `~/Documents/CrankHog`. CrankHog works exactly the same signed out, offline or signed in; a device that signs out keeps everything.
+
+**Community (with an account).** The **Community** page adds friends, by email or friend code, and a feed of each other's rides with kudos and comments. It also has friends leaderboards for the week and month, and three monthly challenges: 500 km, 20 hours and Everest. Friends can open your rides and see them the way you do in History: every number, the charts, the laps and zones, and your notes. **Settings → Community** chooses what goes (the whole ride, charts, heart rate, FTP and weight, notes); simulated rides never show. How it works and what it costs to host: [docs/CLOUD.md](docs/CLOUD.md).
+
+Without an account, everything stays on this Mac. Rides live in the app's database, plus a FIT file per ride in `~/Documents/CrankHog/Rides`; you can change that folder, for example to one in iCloud Drive for free sync. **Settings → Data & backup** saves or restores a full backup zip, or scans the FIT folder to rebuild your history on a new Mac. Nothing leaves the machine unless you sign in to your account, connect Strava, intervals.icu or Google Calendar, turn on an AI provider, let Claude use CrankHog, ride a journey on the real map (which fetches map tiles for the place on screen), or send a bug report. Google Calendar gets only the name, day and description of each planned session. Your AI provider gets what's listed under [What the AI sees](#connecting-services-all-optional), and never your name or anything from Strava. The update check asks GitHub for the newest release and sends no data of yours.
 
 ## Reporting a bug
 
@@ -380,6 +412,6 @@ CrankHog looks like a velodrome: Stayer Blue, midnight boards, four painted line
 
 [MIT](LICENSE). CI checks every shipped dependency for MIT compatibility. Garmin's FIT SDK is used only in the test suite, as a reference decoder, because its license forbids redistribution. The built-in workouts and every coaching line are original.
 
-The journey roads in [`src/renderer/src/journeys/data`](src/renderer/src/journeys/data/LICENSE.md) are © OpenStreetMap contributors under the Open Database License, routed with BRouter, with NASA SRTM elevation (public domain).
+The journey roads in [`src/renderer/src/journeys/data`](src/renderer/src/journeys/data/LICENSE.md) are © OpenStreetMap contributors under the Open Database License, routed with BRouter, with NASA SRTM elevation (public domain). The journey map is drawn with MapLibre GL JS from [OpenFreeMap](https://openfreemap.org) tiles (© OpenMapTiles, data © OpenStreetMap contributors), with terrain from the [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) open dataset (Mapzen; [sources](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)).
 
 The typefaces, Saira and Atkinson Hyperlegible Next, are under the SIL Open Font License 1.1. The caricature photos are not covered by the MIT license: five are U.S. government works in the public domain, and one is under the Government Open Data License – India. Credits, sources and a list of changes are in [`src/renderer/src/coach/toon/heads/ATTRIBUTION.md`](src/renderer/src/coach/toon/heads/ATTRIBUTION.md). The India photo is courtesy of the Prime Minister's Office and the Press Information Bureau, Government of India.

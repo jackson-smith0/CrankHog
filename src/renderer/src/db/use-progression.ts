@@ -6,14 +6,15 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { db } from './db'
 import { backfillProgress, ensureRideScores, onBackfillProgress, powerSkillsData, progressionData, type BackfillProgress, type PowerSkillsData, type ProgressionData } from './progression'
 
-/** Scores rides missing a score whenever the ride count or FTP history changes. */
+/** Scores rides missing a score whenever the rides, their streams (which sync may bring later) or the FTP history change. */
 function useScoring(): void {
   const rides = useLiveQuery(() => db().rides.count(), [])
+  const streams = useLiveQuery(() => db().rideStreams.count(), [])
   const ftps = useLiveQuery(() => db().ftpHistory.count(), [])
   useEffect(() => {
-    if (rides === undefined || ftps === undefined) return
+    if (rides === undefined || streams === undefined || ftps === undefined) return
     void ensureRideScores()
-  }, [rides, ftps])
+  }, [rides, streams, ftps])
 }
 
 export function useProgression(): ProgressionData | undefined {

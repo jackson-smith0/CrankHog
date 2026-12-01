@@ -1,0 +1,241 @@
+// The one place that talks to Supabase (supabase/migrations/*_cloud_sync.sql).
+// On the Mac it runs in main, so the page never holds a token; in the web and
+// iPhone builds it runs in the page (platform/web-shim.ts). Callers pass where
+// the session is kept and the project's URL and publishable key.
+
+import { createClient, type SupabaseClient, type SupportedStorage } from '@supabase/supabase-js'
+import { PUSH_BATCH, PULL_PAGE, type CloudRecord, type CloudScope, type RecordPush } from '@core/cloud/records'
+import { CommunityApi } from './community'
+
+export interface CloudConfig {
+  url: string
+  /** The project's publishable (anon) key: public by design, row-level security does the guarding. */
+  key: string
+}
+
+export interface CloudAccount {
+  userId: string
+  email: string | null
+}
+
+export type CloudErrorKind = 'offline' | 'signed-out' | 'code' | 'rate' | 'server'
+
+export class CloudError extends Error {
+  constructor(
+    message: string,
+    readonly kind: CloudErrorKind,
+  ) {
+    super(message)
+    this.name = 'CloudError'
+  }
+}
+
+const BUCKET = 'crankhog'
+const STORAGE_KEY = 'crankhog-cloud'
+const COLUMNS = 'scope,kind,key,data,blob_path,deleted,hash,changed_at,device_id,rev'
+
+interface Row {
+  scope: CloudScope
+  kind: string
+  key: string
+  data: unknown
+  blob_path: string | null
+  deleted: boolean
+  hash: string | null
+  changed_at: string
+  device_id: string
+  rev: number | string
+}
+
+const fromRow = (r: Row): CloudRecord => ({
+  scope: r.scope,
+  kind: r.kind,
+  key: r.key,
+  data: r.data ?? null,
+  blobPath: r.blob_path,
+  deleted: r.deleted,
+  hash: r.hash,
+  changedAt: Date.parse(r.changed_at),
+  deviceId: r.device_id,
+  rev: Number(r.rev),
+})
+
+const iso = (ms: number) => new Date(ms).toISOString()
+
+/** Turns whatever Supabase threw into a CloudError a rider can read. */
+export function toCloudError(e: unknown): CloudError {
+  if (e instanceof CloudError) return e
+  const o = (e ?? {}) as { status?: number; statusCode?: string | number; code?: string; message?: string; name?: string }
+  const status = Number(o.status ?? o.statusCode ?? 0)
+  const message = String(o.message ?? e)
+  if (o.name === 'AuthRetryableFetchError' || (e instanceof TypeError && /fetch|network|load failed/i.test(message)) || /fetch failed|network|ECONNREFUSED|ENOTFOUND|ETIMEDOUT/i.test(message)) {
+    return new CloudError("Couldn't reach the cloud. Check the connection. If it keeps happening, the Supabase project may be paused.", 'offline')
+  }
+  if (status === 429 || o.code === 'over_email_send_rate_limit' || o.code === 'over_request_rate_limit') {
+    return new CloudError('Too many tries. Wait a minute, then try again.', 'rate')
+  }
+  if (o.code === 'otp_expired' || o.code === 'invalid_credentials' || /token has expired or is invalid/i.test(message)) {
+    return new CloudError("That code didn't work. Codes last an hour; ask for a new one if it's older.", 'code')
+  }
+  if (status === 401 || o.code === 'PGRST301' || o.code === '42501' || /JWT|not signed in/i.test(message)) {
+    return new CloudError('Signed out of the cloud. Sign in again in Settings → Account.', 'signed-out')
+  }
+  return new CloudError(message || 'The cloud refused that.', 'server')
+}
+
+async function check<T>(p: PromiseLike<{ data: T; error: unknown }>): Promise<T> {
+  let res: { data: T; error: unknown }
+  try {
+    res = await p
+  } catch (e) {
+    throw toCloudError(e)
+  }
+  if (res.error) throw toCloudError(res.error)
+  return res.data
+}
+
+/** The project URL as Supabase's client wants it: no stray spaces, no trailing slash, and not the REST endpoint (`…/rest/v1/`), which the dashboard also offers to copy. */
+export const projectUrl = (url: string) => url.trim().replace(/\/+$/, '').replace(/\/rest\/v1$/, '')
+
+export class CloudApi {
+  private readonly client: SupabaseClient
+  /** Friends, the feed, kudos, comments and challenges. */
+  readonly community: CommunityApi
+
+  constructor(config: CloudConfig, storage: SupportedStorage) {
+    this.client = createClient(projectUrl(config.url), config.key.trim(), {
+      auth: { storage, storageKey: STORAGE_KEY, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
+      global: { headers: { 'x-client-info': 'crankhog' } },
+    })
+    this.community = new CommunityApi(this.client, () => this.userId(), check)
+  }
+
+  /** The signed-in rider, or null. */
+  async account(): Promise<CloudAccount | null> {
+    const { data } = await this.client.auth.getSession()
+    const user = data.session?.user
+    return user ? { userId: user.id, email: user.email ?? null } : null
+  }
+
+  /** Called on sign-in, sign-out and token refresh. Returns the unsubscribe. */
+  onAccountChange(cb: (account: CloudAccount | null) => void): () => void {
+    const { data } = this.client.auth.onAuthStateChange((_event, session) => {
+      const user = session?.user
+      cb(user ? { userId: user.id, email: user.email ?? null } : null)
+    })
+    return () => data.subscription.unsubscribe()
+  }
+
+  /** Emails a 6-digit code. Signs up a new rider the first time, with no approval. */
+  async sendCode(email: string): Promise<void> {
+    await check(this.client.auth.signInWithOtp({ email, options: { shouldCreateUser: true } }))
+  }
+
+  async verifyCode(email: string, code: string): Promise<CloudAccount> {
+    const data = await check(this.client.auth.verifyOtp({ email, token: code, type: 'email' }))
+    const user = data.user
+    if (!user) throw new CloudError("That code didn't work.", 'code')
+    return { userId: user.id, email: user.email ?? null }
+  }
+
+  /** Signs this device out. Nothing here or in the cloud is deleted. */
+  async signOut(): Promise<void> {
+    await this.client.auth.signOut({ scope: 'local' })
+  }
+
+  private async userId(): Promise<string> {
+    const account = await this.account()
+    if (!account) throw new CloudError('Signed out of the cloud. Sign in again in Settings → Account.', 'signed-out')
+    return account.userId
+  }
+
+  /** Upserts records. Returns the rev of each one the server took; a record skipped for an older change than the server's comes back without one. */
+  async push(records: readonly RecordPush[]): Promise<Map<string, number>> {
+    const uid = await this.userId()
+    const revs = new Map<string, number>()
+    for (let i = 0; i < records.length; i += PUSH_BATCH) {
+      const rows = records.slice(i, i + PUSH_BATCH).map((r) => ({
+        user_id: uid,
+        scope: r.scope,
+        kind: r.kind,
+        key: r.key,
+        data: r.data ?? null,
+        blob_path: r.blobPath,
+        deleted: r.deleted,
+        hash: r.hash,
+        changed_at: iso(r.changedAt),
+        device_id: r.deviceId,
+      }))
+      const data = await check(this.client.from('records').upsert(rows, { onConflict: 'user_id,kind,key' }).select('kind,key,rev'))
+      for (const row of (data ?? []) as { kind: string; key: string; rev: number | string }[]) revs.set(`${row.kind}|${row.key}`, Number(row.rev))
+    }
+    return revs
+  }
+
+  /** Records of a scope changed after `since`, oldest first. */
+  async pull(scope: CloudScope, since: number, limit = PULL_PAGE): Promise<CloudRecord[]> {
+    const data = await check(this.client.from('records').select(COLUMNS).eq('scope', scope).gt('rev', since).order('rev', { ascending: true }).limit(limit))
+    return ((data ?? []) as Row[]).map(fromRow)
+  }
+
+  /** Specific records, current state. */
+  async fetch(kind: string, keys: readonly string[]): Promise<CloudRecord[]> {
+    const out: CloudRecord[] = []
+    for (let i = 0; i < keys.length; i += 100) {
+      const data = await check(this.client.from('records').select(COLUMNS).eq('kind', kind).in('key', keys.slice(i, i + 100)))
+      out.push(...((data ?? []) as Row[]).map(fromRow))
+    }
+    return out
+  }
+
+  async putBlob(path: string, bytes: Uint8Array): Promise<void> {
+    const uid = await this.userId()
+    await check(this.client.storage.from(BUCKET).upload(`${uid}/${path}`, bytes, { upsert: true, contentType: 'application/octet-stream' }))
+  }
+
+  async getBlob(path: string): Promise<Uint8Array<ArrayBuffer>> {
+    const uid = await this.userId()
+    const blob = await check(this.client.storage.from(BUCKET).download(`${uid}/${path}`))
+    if (!blob) throw new CloudError(`Missing in the cloud: ${path}`, 'server')
+    return new Uint8Array(await blob.arrayBuffer())
+  }
+
+  async removeBlobs(paths: readonly string[]): Promise<void> {
+    if (paths.length === 0) return
+    const uid = await this.userId()
+    for (let i = 0; i < paths.length; i += 1000) {
+      await check(this.client.storage.from(BUCKET).remove(paths.slice(i, i + 1000).map((p) => `${uid}/${p}`)))
+    }
+  }
+
+  /** Stores a key or token in Vault. Returns its record's rev, or null when the cloud already has a newer change. */
+  async putSecret(name: string, value: string, changedAt: number, deviceId: string): Promise<number | null> {
+    const rev = await check(this.client.rpc('put_my_secret', { p_name: name, p_value: value, p_changed_at: iso(changedAt), p_device_id: deviceId }))
+    return rev === null ? null : Number(rev)
+  }
+
+  async getSecrets(names: readonly string[]): Promise<Map<string, string>> {
+    if (names.length === 0) return new Map()
+    const data = await check(this.client.rpc('get_my_secrets', { p_names: [...names] }))
+    return new Map(((data ?? []) as { name: string; value: string }[]).map((r) => [r.name, r.value]))
+  }
+
+  async deleteSecret(name: string, changedAt: number, deviceId: string): Promise<number | null> {
+    const rev = await check(this.client.rpc('delete_my_secret', { p_name: name, p_changed_at: iso(changedAt), p_device_id: deviceId }))
+    return rev === null ? null : Number(rev)
+  }
+
+  /** Deletes the rider's whole cloud copy and account: blobs first (Storage only lets its API delete), then everything else. Devices keep their data. */
+  async deleteMe(): Promise<void> {
+    const paths: string[] = []
+    for (let from = 0; ; from += 1000) {
+      const data = await check(this.client.from('records').select('blob_path').not('blob_path', 'is', null).order('kind').order('key').range(from, from + 999))
+      const page = ((data ?? []) as { blob_path: string }[]).map((r) => r.blob_path)
+      paths.push(...page)
+      if (page.length < 1000) break
+    }
+    await this.removeBlobs(paths)
+    await check(this.client.rpc('delete_my_cloud_data'))
+    await this.client.auth.signOut({ scope: 'local' }).catch(() => undefined)
+  }
+}

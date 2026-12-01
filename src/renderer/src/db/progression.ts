@@ -66,9 +66,11 @@ async function backfill(): Promise<void> {
     const withPower = chunk.filter((t) => t.ride.avgPower !== null)
     const streams = await db().rideStreams.bulkGet(withPower.map((t) => t.ride.id))
     const byId = new Map(withPower.map((t, k) => [t.ride.id, streams[k]]))
-    const rows: RideScoreRow[] = chunk.map(({ ride, ftpW }) =>
-      scoreRide({ rideId: ride.id, power: byId.get(ride.id)?.power ?? null, ftpW, workoutJson: ride.workoutJson }),
-    )
+    // a ride with power whose streams haven't arrived yet (cloud sync brings
+    // the ride first) stays unscored, so it is scored once they are here
+    const rows: RideScoreRow[] = chunk
+      .filter(({ ride }) => ride.avgPower === null || byId.get(ride.id))
+      .map(({ ride, ftpW }) => scoreRide({ rideId: ride.id, power: byId.get(ride.id)?.power ?? null, ftpW, workoutJson: ride.workoutJson }))
     await db().rideScores.bulkPut(rows)
     report({ done: Math.min(todo.length, i + CHUNK), total: todo.length })
     await yieldToUi()

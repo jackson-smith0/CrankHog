@@ -11,8 +11,8 @@ import { CrankHogDb, db } from './db'
 import { ensureRideScores, powerSkillsData, progressionData } from './progression'
 import { deleteRide } from './rides-repo'
 
-// the schema 1.2.0 shipped with
-const V6 = {
+// the schema 1.5.0 shipped with
+const V7 = {
   rides: 'id, startedAt, kind, simulated, workoutId',
   rideStreams: 'rideId',
   workouts: 'id, name, source, updatedAt, favorite, *tags',
@@ -27,6 +27,7 @@ const V6 = {
   activities: 'id, startedAt, sport, source, externalId',
   dayMarks: 'id, date, kind',
   sessionWorkouts: 'id, sport, name, updatedAt',
+  syncState: 'id, kind',
 }
 
 const DAY = 86_400_000
@@ -67,15 +68,15 @@ beforeEach(async () => {
   await db().ftpHistory.add({ date: T0 - 30 * DAY, ftpW: 250, source: 'manual' })
 })
 
-describe('database version 7', () => {
-  it('upgrades a 1.2.0 database with an empty score table', async () => {
-    const name = 'v7-upgrade-test'
+describe('database version 8', () => {
+  it('upgrades a 1.5.0 database with an empty score table', async () => {
+    const name = 'v8-upgrade-test'
     await Dexie.delete(name)
-    const v6 = new Dexie(name)
-    v6.version(6).stores(V6)
-    await v6.open()
-    await v6.table('rides').put(summary('old', T0))
-    v6.close()
+    const v7 = new Dexie(name)
+    v7.version(7).stores(V7)
+    await v7.open()
+    await v7.table('rides').put(summary('old', T0))
+    v7.close()
     const upgraded = new CrankHogDb(name)
     await upgraded.open()
     expect(await upgraded.rides.count()).toBe(1)
@@ -96,6 +97,16 @@ describe('database version 7', () => {
     // nothing left to do the second time
     await ensureRideScores()
     expect(await db().rideScores.count()).toBe(2)
+  })
+
+  it('waits for the streams of a ride that arrived without them, as cloud sync can bring it', async () => {
+    await db().rides.put(summary('synced', T0))
+    await ensureRideScores()
+    expect(await db().rideScores.get('synced')).toBeUndefined()
+    expect((await progressionData(NOW)).pending).toBe(1)
+    await db().rideStreams.put(recordsToStreams('synced', watts().map((p, t) => rec(t, p, T0))))
+    await ensureRideScores()
+    expect((await db().rideScores.get('synced'))!.score!.levels.threshold).toBeGreaterThan(5)
   })
 
   it('rescores a ride when its scoring FTP changes', async () => {

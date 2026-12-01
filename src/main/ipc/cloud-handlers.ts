@@ -1,0 +1,46 @@
+// Cloud sync over IPC. The page signs in and out through main, and its own
+// 'data' records go up and down through here (the contract only lets 'data'
+// kinds and non-'files/' blob paths through). Main never hands the page a
+// token, a key or a file.
+import { toCloudError } from '@cloud/api'
+import { runCommunityOp } from '@cloud/community-ops'
+import type { CloudService } from '../cloud/service'
+import { handle } from './register'
+
+async function result<T extends object>(fn: () => Promise<T>): Promise<{ ok: boolean; error?: string; code?: string } & Partial<T>> {
+  try {
+    return { ok: true, ...(await fn()) }
+  } catch (e) {
+    const err = toCloudError(e)
+    return { ok: false, error: err.message, code: err.kind } as { ok: boolean; error?: string; code?: string } & Partial<T>
+  }
+}
+
+const isDataKind = (kind: string) => kind === 'settings' || kind === 'device' || kind.startsWith('db:')
+
+export function registerCloudHandlers(cloud: CloudService): void {
+  const api = () => {
+    if (!cloud.api) throw new Error('This build has no cloud project.')
+    return cloud.api
+  }
+
+  handle('cloud.status', () => cloud.get())
+  handle('cloud.sendCode', ({ email }) => result(async () => (await cloud.sendCode(email), {})))
+  handle('cloud.verifyCode', ({ email, code }) => result(async () => (await cloud.verifyCode(email, code), {})))
+  handle('cloud.signOut', () => result(async () => (await cloud.signOut(), {})))
+  handle('cloud.deleteMe', () => result(async () => (await cloud.deleteMe(), {})))
+  handle('cloud.syncMain', ({ allowDeletes }) => result(async () => (await cloud.syncMain(allowDeletes ?? []), {})))
+
+  handle('cloud.push', ({ records }) => result(async () => ({ revs: [...(await api().push(records))] })))
+  handle('cloud.pull', ({ since, limit }) => result(async () => ({ records: await api().pull('data', since, limit) })))
+  handle('cloud.fetch', ({ kind, keys }) =>
+    result(async () => {
+      if (!isDataKind(kind)) throw new Error(`Not a page record: ${kind}`)
+      return { records: await api().fetch(kind, keys) }
+    }),
+  )
+  handle('cloud.putBlob', ({ path, bytes }) => result(async () => (await api().putBlob(path, bytes), {})))
+  handle('cloud.getBlob', ({ path }) => result(async () => ({ bytes: new Uint8Array(await api().getBlob(path)) })))
+  handle('cloud.removeBlobs', ({ paths }) => result(async () => (await api().removeBlobs(paths), {})))
+  handle('community', (op) => result(async () => ({ data: await runCommunityOp(api().community, op) })))
+}
