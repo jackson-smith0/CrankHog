@@ -111,6 +111,17 @@ export function AthleteSection() {
         <Field label="Resting HR">
           <DraftNumber value={profile?.restHr ?? null} onCommit={(v) => void updateProfile({ restHr: v ?? undefined })} unit="bpm" min={30} max={100} aria-label="Resting HR" />
         </Field>
+        <Field label="Power standards" hint="Which Allen and Coggan rider standards the power skills chart on the Fitness page ranks you against.">
+          <Segmented
+            ariaLabel="Power standards"
+            value={profile?.sex ?? ('' as 'female')}
+            onChange={(v) => void updateProfile({ sex: v })}
+            options={[
+              { value: 'female', label: "Women's" },
+              { value: 'male', label: "Men's" },
+            ]}
+          />
+        </Field>
       </Section>
 
       <RunSwimSection runSPerKm={profile?.runThresholdPaceSPerKm ?? null} swimSPer100m={profile?.swimCssSPer100m ?? null} />

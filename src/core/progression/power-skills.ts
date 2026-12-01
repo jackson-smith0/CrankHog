@@ -157,3 +157,8 @@ export function riderType(p: PowerSkills): RiderType | null {
   if (top === attack) return 'puncheur'
   return 'climber'
 }
+
+/** "15s", "1m", "60m": the radar's axis labels. */
+export function durationLabel(durationS: number): string {
+  return durationS < 60 ? `${durationS}s` : `${Math.round(durationS / 60)}m`
+}

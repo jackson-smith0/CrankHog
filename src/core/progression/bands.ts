@@ -51,6 +51,17 @@ export const CATEGORY_LABEL: Readonly<Record<Category, string>> = {
   sprint: 'Sprint',
 }
 
+/** The label as it reads mid-sentence: lower case, except VO2. */
+export const CATEGORY_IN_TEXT: Readonly<Record<Category, string>> = {
+  endurance: 'endurance',
+  tempo: 'tempo',
+  sweetSpot: 'sweet spot',
+  threshold: 'threshold',
+  vo2max: 'VO2 max',
+  anaerobic: 'anaerobic',
+  sprint: 'sprint',
+}
+
 /** 0-based Coggan zone whose colour a category borrows. Sweet spot and threshold share Z4, so both are always labelled. */
 export const CATEGORY_ZONE: Readonly<Record<Category, number>> = {
   endurance: 1,

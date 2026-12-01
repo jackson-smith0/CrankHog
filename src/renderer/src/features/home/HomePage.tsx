@@ -17,6 +17,7 @@ import { cn } from '../../ui/cn'
 import { formatDate, formatDurationShort } from '../../ui/format'
 import { useNow } from '../../ui/useNow'
 import { HomeHero } from './HomeHero'
+import { HomeProgress } from '../progression/HomeProgress'
 
 const ICONS: Record<AchievementIcon, LucideIcon> = { bike: Bike, flame: Flame, zap: Zap, mountain: Mountain, trophy: Trophy, sunrise: Sunrise, moon: Moon, gauge: Gauge, calendar: Calendar }
 const RETEST_DAYS = 42
@@ -103,6 +104,8 @@ export function HomePage() {
           note={derived ? `Best: ${derived.streaks.bestDays} days, ${derived.streaks.bestWeeks} weeks` : undefined}
         />
       </section>
+
+      <HomeProgress />
 
       {derived?.lastRide && (
         <Link

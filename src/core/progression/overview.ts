@@ -2,7 +2,7 @@
 // are strongest and weakest, what is about to slip, what kind of rider the
 // power skills say you are, and a workout or two that would move you on.
 
-import { CATEGORIES, CATEGORY_LABEL, type Category, type Levels } from './bands'
+import { CATEGORIES, CATEGORY_IN_TEXT, CATEGORY_LABEL, type Category, type Levels } from './bands'
 import { difficulty } from './difficulty'
 import { RIDER_TYPE_LABEL, type RiderType } from './power-skills'
 
@@ -40,11 +40,11 @@ export function progressionOverview(f: ProgressionFacts): string {
   const top = ranked[0]!
   const low = ranked.at(-1)!
   const parts: string[] = []
-  parts.push(`Your strongest category is ${CATEGORY_LABEL[top].toLowerCase()} at ${f1(f.levels[top])}, and your weakest is ${CATEGORY_LABEL[low].toLowerCase()} at ${f1(f.levels[low])}.`)
+  parts.push(`Your strongest category is ${CATEGORY_IN_TEXT[top]} at ${f1(f.levels[top])}, and your weakest is ${CATEGORY_IN_TEXT[low]} at ${f1(f.levels[low])}.`)
   if (f.levels28dAgo) {
     const gains = CATEGORIES.map((c) => ({ c, d: f.levels[c] - f.levels28dAgo![c] })).filter((g) => g.d >= 0.3)
     gains.sort((a, b) => b.d - a.d)
-    if (gains.length > 0) parts.push(`Over four weeks you gained most in ${list(gains.slice(0, 2).map((g) => `${CATEGORY_LABEL[g.c].toLowerCase()} (+${f1(g.d)})`))}.`)
+    if (gains.length > 0) parts.push(`Over four weeks you gained most in ${list(gains.slice(0, 2).map((g) => `${CATEGORY_IN_TEXT[g.c]} (+${f1(g.d)})`))}.`)
     else parts.push('Your levels have held steady over the last four weeks.')
   }
   const slipping = CATEGORIES.filter((c) => f.levels[c] > 1.05 && f.graceDays[c] <= 0)
@@ -56,7 +56,7 @@ export function progressionOverview(f: ProgressionFacts): string {
   for (const c of [...CATEGORIES].filter((x) => x !== 'sprint').sort((a, b) => f.levels[a] - f.levels[b])) {
     const picks = productiveWorkouts(f, c)
     if (picks.length > 0) {
-      parts.push(`To raise ${CATEGORY_LABEL[c].toLowerCase()}, try ${list(picks)}: productive for you right now.`)
+      parts.push(`To raise ${CATEGORY_IN_TEXT[c]}, try ${list(picks)}: productive for you right now.`)
       break
     }
   }
