@@ -1,0 +1,158 @@
+import 'fake-indexeddb/auto'
+import Dexie from 'dexie'
+import { unzipSync } from 'fflate'
+import { beforeEach, describe, expect, it } from 'vitest'
+import type { RideRecord } from '@core/ride/recorder'
+import { recordsToStreams } from '@core/ride/streams'
+import type { RideSummary } from '@core/ride/types'
+import { SCORER_VERSION } from '@core/progression/score'
+import { createBackup, restoreBackup } from './backup'
+import { CrankHogDb, db } from './db'
+import { ensureRideScores, powerSkillsData, progressionData } from './progression'
+import { deleteRide } from './rides-repo'
+
+// the schema 1.2.0 shipped with
+const V6 = {
+  rides: 'id, startedAt, kind, simulated, workoutId',
+  rideStreams: 'rideId',
+  workouts: 'id, name, source, updatedAt, favorite, *tags',
+  ftpHistory: '++id, date, source',
+  profile: '++id, from',
+  kv: 'key',
+  routes: 'id, name, importedAt',
+  routeRides: 'rideId, routeId, startedAt',
+  journeys: 'id, courseId, updatedAt',
+  schedule: 'id, date, source',
+  plans: 'id, updatedAt',
+  activities: 'id, startedAt, sport, source, externalId',
+  dayMarks: 'id, date, kind',
+  sessionWorkouts: 'id, sport, name, updatedAt',
+}
+
+const DAY = 86_400_000
+const NOW = Date.now()
+const T0 = NOW - 3 * DAY
+
+/** 10 min easy, 2×20 at 97.5 % of 250 W with 5 min between, 10 min easy. */
+const watts = (): (number | null)[] => [
+  ...Array<number>(600).fill(150),
+  ...Array<number>(1200).fill(244),
+  ...Array<number>(300).fill(135),
+  ...Array<number>(1200).fill(244),
+  ...Array<number>(600).fill(125),
+]
+
+const rec = (t: number, power: number | null, startedAt: number): RideRecord => ({
+  t, ts: startedAt + (t + 1) * 1000, power, cadence: 90, hr: 140, speed: 9, distance: t * 9,
+  altitude: null, grade: null, targetW: null, lrBalance: null, coreTemp: null, skinTemp: null, smo2: null, lap: 0, rr: [],
+})
+
+const summary = (id: string, startedAt: number, over: Partial<RideSummary> = {}): RideSummary =>
+  ({
+    id, name: 'Threshold day', kind: 'free', simulated: false, startedAt, endedAt: startedAt + 3_900_000, elapsedS: 3900, movingS: 3900,
+    distanceM: 35_000, elevationGainM: null, avgPower: 200, maxPower: 250, np: 215, intensityFactor: 0.86, tss: 80, kj: 780, vi: 1.07, wkg: 2.7,
+    avgHr: 140, maxHr: 160, avgCadence: 90, maxCadence: 95, avgSpeed: 9, maxSpeed: 10, ef: 1.5, decouplingPct: null, powerZonesS: [], hrZonesS: [],
+    mmp: [{ durationS: 300, watts: 244 }, { durationS: 1200, watts: 244 }], laps: [], athlete: { ftpW: 250, weightKg: 75 }, createdAt: 1, updatedAt: 1,
+    ...over,
+  }) as RideSummary
+
+async function seedRide(id: string, startedAt = T0, over: Partial<RideSummary> = {}) {
+  await db().rides.put(summary(id, startedAt, over))
+  await db().rideStreams.put(recordsToStreams(id, watts().map((p, t) => rec(t, p, startedAt))))
+}
+
+beforeEach(async () => {
+  await db().delete()
+  await db().open()
+  await db().ftpHistory.add({ date: T0 - 30 * DAY, ftpW: 250, source: 'manual' })
+})
+
+describe('database version 7', () => {
+  it('upgrades a 1.2.0 database with an empty score table', async () => {
+    const name = 'v7-upgrade-test'
+    await Dexie.delete(name)
+    const v6 = new Dexie(name)
+    v6.version(6).stores(V6)
+    await v6.open()
+    await v6.table('rides').put(summary('old', T0))
+    v6.close()
+    const upgraded = new CrankHogDb(name)
+    await upgraded.open()
+    expect(await upgraded.rides.count()).toBe(1)
+    expect(await upgraded.rideScores.count()).toBe(0)
+    upgraded.close()
+  })
+
+  it('scores past rides from their streams, and scores rides without power as nothing', async () => {
+    await seedRide('a')
+    await db().rides.put(summary('hr-only', T0 + DAY, { avgPower: null }))
+    await ensureRideScores()
+    const rows = await db().rideScores.orderBy('rideId').toArray()
+    expect(rows.map((r) => r.rideId)).toEqual(['a', 'hr-only'])
+    expect(rows[0]!.version).toBe(SCORER_VERSION)
+    expect(rows[0]!.ftpW).toBe(250)
+    expect(rows[0]!.score!.levels.threshold).toBeGreaterThan(5)
+    expect(rows[1]!.score).toBeNull()
+    // nothing left to do the second time
+    await ensureRideScores()
+    expect(await db().rideScores.count()).toBe(2)
+  })
+
+  it('rescores a ride when its scoring FTP changes', async () => {
+    await seedRide('a')
+    await ensureRideScores()
+    await db().rides.update('a', { athlete: { ftpW: 300, weightKg: 75 } })
+    await ensureRideScores()
+    const row = await db().rideScores.get('a')
+    expect(row!.ftpW).toBe(300)
+    expect(row!.score!.levels.threshold).toBeLessThan(1)
+  })
+
+  it('replays levels from real rides only, and counts what it left out', async () => {
+    await seedRide('real')
+    await seedRide('sim', T0 + DAY, { simulated: true })
+    await seedRide('ancient', T0 - 400 * DAY, { athlete: { ftpW: 200, weightKg: 75 } })
+    await ensureRideScores()
+    const p = await progressionData(NOW)
+    expect(p.scored).toBe(1)
+    expect(p.uncounted).toBe(1)
+    expect(p.pending).toBe(0)
+    expect(p.state.levels.threshold).toBeGreaterThan(1)
+    expect(p.state.contributions.map((c) => c.rideId)).toEqual(['real'])
+  })
+
+  it('reports rides still waiting for a score as pending', async () => {
+    await seedRide('a')
+    const p = await progressionData(NOW)
+    expect(p.pending).toBe(1)
+    expect(p.scored).toBe(0)
+  })
+
+  it('removes a ride’s score with the ride', async () => {
+    await seedRide('a')
+    await ensureRideScores()
+    await deleteRide('a')
+    expect(await db().rideScores.count()).toBe(0)
+  })
+
+  it('never backs up scores, and scores restored rides again', async () => {
+    await seedRide('a')
+    await ensureRideScores()
+    const zip = await createBackup()
+    expect(Object.keys(unzipSync(zip)).some((n) => n.toLowerCase().includes('score'))).toBe(false)
+    await restoreBackup(zip)
+    expect(await db().rideScores.get('a')).toBeUndefined()
+  })
+
+  it('reads power skills from mean-max power and the profile’s standards', async () => {
+    await seedRide('a')
+    const unset = await powerSkillsData(NOW)
+    expect(unset.sex).toBeNull()
+    await db().profile.add({ from: 1, weightKg: 75, sex: 'female' })
+    const set = await powerSkillsData(NOW)
+    expect(set.sex).toBe('female')
+    const fiveMin = set.skills.durations.find((d) => d.durationS === 300)!
+    expect(fiveMin.recent!.wkg).toBeCloseTo(244 / 75)
+    expect(fiveMin.recentTier!).toBeGreaterThan(0)
+  })
+})

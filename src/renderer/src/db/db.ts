@@ -12,6 +12,7 @@ import { adoptLegacyPlanWorkouts } from './legacy-plan'
 import type { SessionWorkout } from '@core/multisport/model'
 import { groupOfFitSport, type SportGroup } from '@core/sport/group'
 import type { Effort } from '@core/sport/load'
+import type { RideScoreRow } from '@core/progression/ride-score'
 
 export interface StoredWorkout {
   id: string
@@ -56,6 +57,8 @@ export interface ProfileEntry {
   swimCssSPer100m?: number
   heightCm?: number
   birthYear?: number
+  /** Which W/kg rider standards the power skills chart ranks against. */
+  sex?: 'female' | 'male'
 }
 
 /** Where an activity came from. Rows from before 1.1 have none and came from a FIT file. */
@@ -123,6 +126,7 @@ export class CrankHogDb extends Dexie {
   activities!: EntityTable<OtherActivity, 'id'>
   dayMarks!: EntityTable<DayMark, 'id'>
   sessionWorkouts!: EntityTable<SessionWorkout, 'id'>
+  rideScores!: EntityTable<RideScoreRow, 'rideId'>
 
   // The database name keeps the old brand for the same reason the app://
   // origin does (app-protocol.ts): renaming it would orphan every ride ever
@@ -177,6 +181,12 @@ export class CrankHogDb extends Dexie {
             Object.assign(a, completeActivity(a))
           })
       })
+    // v7: each ride's progression score (src/core/progression/ride-score.ts).
+    // A derived cache, rebuilt from rideStreams when missing or stale, so it
+    // is never backed up and needs no upgrade.
+    this.version(7).stores({
+      rideScores: 'rideId',
+    })
   }
 }
 

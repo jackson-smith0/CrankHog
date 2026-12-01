@@ -128,8 +128,9 @@ export async function updateRide(rideId: string, patch: Partial<Pick<RideSummary
 }
 
 export async function deleteRide(rideId: string): Promise<void> {
-  await db().transaction('rw', db().rides, db().rideStreams, async () => {
+  await db().transaction('rw', db().rides, db().rideStreams, db().rideScores, async () => {
     await db().rides.delete(rideId)
     await db().rideStreams.delete(rideId)
+    await db().rideScores.delete(rideId)
   })
 }
