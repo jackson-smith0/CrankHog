@@ -151,7 +151,7 @@ A plain-language paragraph, following the pattern of `core/metrics/fitness-overv
 - Asserts the primary category matches a tag, except for the fun workouts, Pyramid and Market Crash.
 
 ### Other core edits
-- `core/ride/finalize.ts`: `FinalizedRide` gains `score`, computed from the records already in memory.
+- `core/progression/ride-score.ts`: the cached row (`scoreRide`, `plannedLevels`, `isStale`). `finalizeRide` is unchanged (see below).
 - `core/ai/athlete-context.ts`: an optional `progression` and `powerSkills` input, and a small key in `shape()` that fits every DETAIL tier. `sex` never goes to the coach.
 
 ## Persistence (renderer, Dexie)
@@ -160,9 +160,9 @@ A plain-language paragraph, following the pattern of `core/metrics/fitness-overv
 - `this.version(7).stores({ rideScores: 'rideId' })` with rows `{ rideId, version, ftpW, score | null, planned: Levels | null }`.
 - It is a derived cache: no persisted key is renamed and no ride row is rewritten. Progression state itself is never stored; it is replayed live, like PMC and achievements.
 
-**Writing scores at save time:**
-- `saveFinishedRide` adds the score row inside its existing transaction (`db/rides-repo.ts:70`).
-- `recoverRide` and FIT import (`db/fit-import.ts:90`) write it too.
+**Scoring new rides (as built):**
+- No save path writes a score. The scoring FTP depends on the FTP history, which `finalizeRide` doesn't see, so every ride, whether saved, recovered or imported, is scored by the backfill.
+- The views that use levels call `ensureRideScores()` whenever the ride count or the FTP history changes, so a new ride counts within a moment of being saved.
 - Simulated rides are scored as well (the replay skips them), so the screenshot tour's un-simulate trick still works.
 
 **Backfill: new `db/progression.ts` with `ensureRideScores()`:**
@@ -239,7 +239,7 @@ No IPC is needed, so `dev:web` and the iPhone build work unchanged.
 3. Workout levels, the max-effort table, difficulty, and the calibration test.
 4. `scoringFtp` and the replay.
 5. Standards table with its citation, power skills, and the overview.
-6. `finalizeRide` returns the score.
+6. (Dropped: `finalizeRide` stays as it was; the backfill scores new rides.)
 7. Dexie v7, `sex`, saving scores at save/import/recovery, delete and restore, and the v7 test.
 8. Backfill and read helpers.
 9. Fitness cards and the radar.
