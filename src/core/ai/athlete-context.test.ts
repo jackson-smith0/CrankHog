@@ -101,6 +101,16 @@ describe('athleteContext', () => {
     expect(c.calendar[0]?.date).toBe('2026-11-03 Tue')
   })
 
+  it('adds progression levels and power skills when any ride counts, and leaves them out otherwise', () => {
+    expect(parse(athleteContext(input())).progression).toBeUndefined()
+    const levels = { endurance: 4.06, tempo: 3, sweetSpot: 5.5, threshold: 5.44, vo2max: 4, anaerobic: 1, sprint: 2 }
+    const graceDays = { endurance: 10, tempo: 10, sweetSpot: 10, threshold: 10, vo2max: -3, anaerobic: 10, sprint: 10 }
+    const c = parse(athleteContext(input({ progression: { levels, graceDays, powerSkills: { sprint: 'Fair', attack: 'Good', climb: 'Good', riderType: 'all-rounder' } } })))
+    expect(c.progression?.levels.threshold).toBe(5.4)
+    expect(c.progression?.slipping).toEqual(['vo2max'])
+    expect(c.progression?.powerSkills?.climb).toBe('Good')
+  })
+
   it('gives the athlete as of today', () => {
     const c = parse(athleteContext(input()))
     expect(c.athlete).toMatchObject({ ftpW: 255, eftpW: 258, weightKg: 75, wPerKg: 3.4, age: 46, lthr: 168, runThresholdPace: '4:30/km', swimCss: '1:45/100m' })

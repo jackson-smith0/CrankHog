@@ -1,6 +1,6 @@
 // Renderer-side AI helpers. All calls go through main (keys never live here).
 import { coachVoice } from '@core/coach'
-import { athleteContext, type ContextPlanned, type ContextWorkout } from '@core/ai/athlete-context'
+import { athleteContext, type ContextPlanned, type ContextProgression, type ContextWorkout } from '@core/ai/athlete-context'
 import type { AiMessage } from '@core/ai/types'
 import type { FitnessFacts } from '@core/metrics'
 import { dailyLoad } from '@core/sport/daily-load'
@@ -16,6 +16,8 @@ import { coachPack, customCoach } from '../coach/custom'
 import { settingsStore } from '../stores/settings'
 import { describeWorkout, getWorkout, loadLibrary, plannedStatsOf } from '../workouts/library'
 import { listSessionWorkouts, plannedFrom, sessionSteps, sessionThresholds } from '../workouts/sessions-repo'
+import { riderType, tierName, type Skill } from '@core/progression/power-skills'
+import { powerSkillsData, progressionData } from '../db/progression'
 
 /** The [Coach settings] block for the rider's coach as set right now (persona, spice, language). */
 export function coachVoiceNow(): string {
@@ -126,7 +128,24 @@ export async function coachContext(now = Date.now()): Promise<string> {
     planned,
     marks,
     workouts,
+    progression: await progressionContext(now),
   })
+}
+
+/** Levels and power skills for the coach, or null when no ride counts yet. Sex is never sent. */
+async function progressionContext(now: number): Promise<ContextProgression | null> {
+  const [p, skills] = await Promise.all([progressionData(now), powerSkillsData(now)])
+  if (p.scored === 0) return null
+  const tier = (s: Skill) => {
+    const v = skills.skills.skills[s].recent ?? skills.skills.skills[s].allTime
+    return v === null || skills.sex === null ? null : tierName(v, skills.skills.sex)
+  }
+  const type = riderType(skills.skills)
+  return {
+    levels: p.state.levels,
+    graceDays: p.state.graceDays,
+    powerSkills: skills.skills.durations.some((d) => d.allTime) ? { sprint: tier('sprint'), attack: tier('attack'), climb: tier('climb'), riderType: type } : null,
+  }
 }
 
 /** A calendar entry's length and load at `ftpW`, and its steps: a bike workout's as intervals.icu text, a session's as planned. */

@@ -7,6 +7,7 @@
 // stays out (it is never sent anywhere). Cut to a budget by dropping detail
 // (laps, steps, far days) before anything else.
 import { computePmc, projectPmc, type PmcDay } from '../metrics/pmc'
+import { CATEGORIES, type Levels } from '../progression/bands'
 import type { RideSummary } from '../ride/types'
 import { activityGroup, type SportGroup } from '../sport/group'
 import { activityLoad, type Effort } from '../sport/load'
@@ -97,6 +98,16 @@ export interface AthleteContextInput {
   planned: ReadonlyMap<string, ContextPlanned>
   marks: readonly DayMark[]
   workouts: readonly ContextWorkout[]
+  /** Progression levels (1-10 per category, relative to FTP) and power skills tiers, when any ride counts. */
+  progression?: ContextProgression | null
+}
+
+export interface ContextProgression {
+  levels: Levels
+  /** Days until each level starts to slip; 0 or less is slipping. */
+  graceDays: Levels
+  /** Tier names on the Allen and Coggan standards, recent bests (all time when none). */
+  powerSkills: { sprint: string | null; attack: string | null; climb: string | null; riderType: string | null } | null
 }
 
 interface MmpPoint {
@@ -334,6 +345,15 @@ function eventFacts(prep: Prepared, d: Detail) {
     })
 }
 
+function progressionFacts(p: ContextProgression) {
+  return {
+    scale: '1 to 10 per category, measured against current FTP; rides above a level raise it',
+    levels: Object.fromEntries(CATEGORIES.map((c) => [c, r1(p.levels[c])])),
+    slipping: CATEGORIES.filter((c) => p.levels[c] > 1.05 && p.graceDays[c] <= 0),
+    powerSkills: p.powerSkills ?? undefined,
+  }
+}
+
 function shape(input: AthleteContextInput, prep: Prepared, d: Detail) {
   const { today, fitness } = prep
   const recent = dateKeyToMs(addDays(today, -RECENT_DAYS))
@@ -362,6 +382,7 @@ function shape(input: AthleteContextInput, prep: Prepared, d: Detail) {
       .filter((a) => a.startedAt >= recent)
       .slice(-d.activities)
       .map(activityFacts),
+    progression: input.progression ? progressionFacts(input.progression) : undefined,
     workouts: input.workouts.slice(0, d.workouts).map((w) => ({
       name: clip(w.name, 80),
       sport: w.sport,
