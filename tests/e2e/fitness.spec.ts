@@ -57,14 +57,14 @@ test('the Fitness tab scores past rides into progression levels and draws power 
   await expect(levels).toContainText('Based on 250 W FTP')
   // 2×20 at threshold takes threshold from 1 well up the scale
   await expect.poll(async () => Number((await levels.getByTestId('level-threshold').getAttribute('aria-label'))?.split(' ').at(-1))).toBeGreaterThan(2)
-  await expect(levels.getByTestId('contributions')).toContainText('Threshold 2×20')
-  await expect(levels.getByTestId('contributions')).toContainText('Threshold 1.0 →')
+  await expect(page.getByTestId('contributions')).toContainText('Threshold 2×20')
+  await expect(page.getByTestId('contributions')).toContainText('Threshold 1.0 →')
 
   const skills = page.getByTestId('power-skills')
   await skills.getByRole('radio', { name: "Men's standards", exact: true }).click()
   await expect(skills).toContainText("(men's)")
   await expect(skills.getByRole('img', { name: /Power skills/ })).toBeVisible()
-  await expect(skills).toContainText('3.39 W/kg')
+  await expect(page.getByTestId('power-bests')).toContainText('3.39 W/kg')
 
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Home', exact: true }).click()
   await expect(page.getByTestId('home-progress')).toBeVisible()

@@ -36,13 +36,17 @@ describe('WorkoutLevelChip', () => {
 })
 
 describe('SkillsRadar', () => {
-  it('draws twelve spokes, eight rings and both shapes', () => {
+  it('draws twelve spokes, eight rings, a coloured sector and arc per skill, and both shapes', () => {
     const now = Date.now()
     const p = powerSkills({ rides: [{ startedAt: now, weightKg: 70, mmp: [{ durationS: 300, watts: 300 }, { durationS: 1200, watts: 260 }] }], sex: 'male', now })
     const { container } = render(<SkillsRadar durations={p.durations} />)
     expect(container.querySelectorAll('circle[r]').length).toBeGreaterThanOrEqual(8)
     expect(container.querySelectorAll('line').length).toBe(12)
-    expect(container.querySelectorAll('path').length).toBe(3 + 2)
+    // the recent shape is drawn once per skill, clipped to that skill's sector
+    expect(container.querySelectorAll('path[clip-path]').length).toBe(3)
+    expect(container.querySelectorAll('clipPath').length).toBe(3)
+    expect(container.querySelectorAll('path[stroke-dasharray]').length).toBe(1)
+    expect(container.querySelector('path[style*="--color-cadence"]')).not.toBeNull()
     expect(container.textContent).toContain('Climb')
   })
 })

@@ -26,13 +26,18 @@ const HISTORY_DAYS = 180
 const upperFirst = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
 const CHANGE_DAYS = 28
 
+/** Levels four weeks ago, when the history reaches back that far. */
+function useLevelsBefore(state: ProgressionState | undefined) {
+  return useMemo(() => (state && state.history.length > CHANGE_DAYS ? levelsOn(state, addDays(state.history.at(-1)!.date, -CHANGE_DAYS)) : null), [state])
+}
+
+/** The seven levels: shares a row with the power skills radar. */
 export function ProgressionCard({ data, riderType }: { data: ProgressionData | undefined; riderType: RiderType | null }) {
   const backfill = useBackfillProgress()
   const ftpW = data?.state.ftpW ?? null
   const library = useLiveQuery(() => (ftpW ? loadLibrary(ftpW) : Promise.resolve([])), [ftpW])
   const state = data?.state
-  const before = useMemo(() => (state && state.history.length > CHANGE_DAYS ? levelsOn(state, addDays(state.history.at(-1)!.date, -CHANGE_DAYS)) : null), [state])
-
+  const before = useLevelsBefore(state)
   const overview = useMemo(() => {
     if (!data) return null
     return progressionOverview({
@@ -68,7 +73,7 @@ export function ProgressionCard({ data, riderType }: { data: ProgressionData | u
             : 'Set your FTP to start: levels are measured against it.'
         }
       />
-      <CardBody className="space-y-5">
+      <CardBody className="space-y-4">
         {backfill && (
           <div className="text-xs text-ink-faint" role="status">
             Scoring past rides: {backfill.done} of {backfill.total}
@@ -81,9 +86,22 @@ export function ProgressionCard({ data, riderType }: { data: ProgressionData | u
             {data.pending > 0 && `${data.pending} ride${data.pending === 1 ? '' : 's'} still to score.`}
           </div>
         )}
-        {overview && <p className="text-sm leading-relaxed text-ink-dim">{overview}</p>}
-        {state && state.history.length > 1 && <LevelHistory state={state} />}
-        {state && <Contributions rows={state.contributions} />}
+        {overview && <p className="border-t border-line pt-4 text-sm leading-relaxed text-ink-dim">{overview}</p>}
+      </CardBody>
+    </Card>
+  )
+}
+
+/** The levels' history one category at a time, and what each recent ride did to them. */
+export function ProgressionDetailsCard({ data }: { data: ProgressionData | undefined }) {
+  const state = data?.state
+  if (!state || state.contributions.length === 0) return null
+  return (
+    <Card data-testid="progression-details">
+      <CardHeader title="Level history" subtitle="How each level has moved over six months, and what each recent ride did to them." />
+      <CardBody className="space-y-5">
+        {state.history.length > 1 && <LevelHistory state={state} />}
+        <Contributions rows={state.contributions} />
       </CardBody>
     </Card>
   )

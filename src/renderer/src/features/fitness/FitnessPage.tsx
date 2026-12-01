@@ -14,8 +14,8 @@ import { cssVar } from '../../ui/zones'
 import { FitnessOverviewCard } from './FitnessOverviewCard'
 import { riderType } from '@core/progression/power-skills'
 import { usePowerSkills, useProgression } from '../../db/use-progression'
-import { PowerSkillsCard } from '../progression/PowerSkillsCard'
-import { ProgressionCard } from '../progression/ProgressionCard'
+import { PowerBestsCard, PowerSkillsCard } from '../progression/PowerSkillsCard'
+import { ProgressionCard, ProgressionDetailsCard } from '../progression/ProgressionCard'
 
 
 export function FitnessPage() {
@@ -43,9 +43,13 @@ export function FitnessPage() {
 
       <div className="space-y-4">
         <FitnessOverviewCard rideCount={rideCount} />
-        <div className="grid gap-4 xl:grid-cols-2">
+        <div className="grid gap-4 lg:grid-cols-2">
           <ProgressionCard data={progression} riderType={skills ? riderType(skills.skills) : null} />
           <PowerSkillsCard data={skills} />
+        </div>
+        <div className="grid items-start gap-4 lg:grid-cols-2">
+          <ProgressionDetailsCard data={progression} />
+          <PowerBestsCard data={skills} />
         </div>
         <Card>
           <CardHeader title="Training load" subtitle="Fitness is your 42-day average load, fatigue the 7-day; form = fitness − fatigue." />

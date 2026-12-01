@@ -19,15 +19,17 @@ export function LevelBars({
   className?: string
 }) {
   return (
-    <div className={cn(compact ? 'space-y-1.5' : 'space-y-2.5', className)} role="list" aria-label="Progression levels">
+    <div className={cn(compact ? 'space-y-1.5' : 'space-y-4', className)} role="list" aria-label="Progression levels">
       {CATEGORIES.map((c) => (
         <div key={c} role="listitem" className="flex items-center gap-3 text-sm" data-testid={`level-${c}`} aria-label={`${CATEGORY_LABEL[c]} ${formatLevel(levels[c])}`}>
           <div className={cn('shrink-0 text-ink-dim', compact ? 'w-20 text-xs' : 'w-24')}>{CATEGORY_LABEL[c]}</div>
           <div className={cn('tabular shrink-0 text-right font-display font-semibold', compact ? 'w-7 text-sm' : 'w-9 text-lg')}>{formatLevel(levels[c])}</div>
-          <div className={cn('relative flex-1 rounded-full bg-panel-3', compact ? 'h-2' : 'h-3')}>
-            <div className={cn('rounded-full', compact ? 'h-2' : 'h-3')} style={{ width: `${(Math.min(MAX_LEVEL, levels[c]) / MAX_LEVEL) * 100}%`, background: zoneVar(CATEGORY_ZONE[c]) }} />
+          <div className="relative flex-1">
+            <div className={cn('rounded-full bg-panel-3', compact ? 'h-2' : 'h-3')}>
+              <div className={cn('rounded-full', compact ? 'h-2' : 'h-3')} style={{ width: `${(Math.min(MAX_LEVEL, levels[c]) / MAX_LEVEL) * 100}%`, background: zoneVar(CATEGORY_ZONE[c]) }} />
+            </div>
+            {!compact && note?.(c) && <div className="absolute right-0 top-full mt-0.5 text-[11px] leading-none text-ink-faint">{note(c)}</div>}
           </div>
-          {note && !compact && <div className="w-36 shrink-0 text-xs text-ink-faint">{note(c)}</div>}
         </div>
       ))}
       {!compact && (
@@ -39,7 +41,6 @@ export function LevelBars({
               <span key={t}>{t}</span>
             ))}
           </div>
-          {note && <div className="w-36 shrink-0" />}
         </div>
       )}
     </div>
