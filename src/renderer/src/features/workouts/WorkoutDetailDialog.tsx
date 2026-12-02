@@ -16,6 +16,8 @@ import { POWER_ZONE_LABELS, zoneVar } from '../../ui/zones'
 import { copyOf, deleteWorkout, EXPORT_FORMATS, exportToZwift, exportWorkout, saveWorkout, setFavorite, tagLabel, type ExportFormat, type LibraryEntry } from '../../workouts/library'
 import { profileBlocks } from '../../workouts/profile'
 import { startWorkout } from './start'
+import type { Levels } from '@core/progression/bands'
+import { WorkoutLevelsPanel } from '../progression/WorkoutLevelsPanel'
 
 const SCHEDULE_DAY = new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long' })
 
@@ -24,9 +26,11 @@ export function WorkoutDetailDialog({
   ftpW,
   onClose,
   onNotice,
+  riderLevels = null,
 }: {
   entry: LibraryEntry
   ftpW: number
+  riderLevels?: Levels | null
   onClose: () => void
   onNotice: (n: { tone: 'good' | 'bad'; text: string }) => void
 }) {
@@ -109,6 +113,8 @@ export function WorkoutDetailDialog({
             ) : null,
           )}
         </div>
+
+        {entry.levels && <WorkoutLevelsPanel levels={entry.levels} rider={riderLevels} />}
 
         <div className="flex flex-wrap items-center gap-1.5 text-xs text-ink-dim">
           {w.author && <span>By {w.author}</span>}

@@ -8,6 +8,7 @@
 // (laps, steps, far days) before anything else.
 import { refOf } from '../coach-actions/refs'
 import { computePmc, projectPmc, type PmcDay } from '../metrics/pmc'
+import { CATEGORIES, type Levels } from '../progression/bands'
 import type { RideSummary } from '../ride/types'
 import { activityGroup, type SportGroup } from '../sport/group'
 import { activityLoad, type Effort } from '../sport/load'
@@ -17,7 +18,10 @@ import { addDays, completions, dateKey, dateKeyToMs, entrySport, scheduleStatus,
 
 /** The rider's profile as of today. */
 export interface ContextProfile {
-  weightKg: number
+  /** Unset until the rider enters one. */
+  weightKg?: number
+  /** Which power standards the rider chose; the coach may see it (Ray's decision, December 2026). */
+  sex?: 'female' | 'male'
   heightCm?: number
   birthYear?: number
   lthr?: number
@@ -100,6 +104,16 @@ export interface AthleteContextInput {
   workouts: readonly ContextWorkout[]
   /** A plan the coach has drafted in the chat and the rider hasn't accepted yet (draftFacts in @core/coach-plan/draft). */
   draft?: unknown
+  /** Training levels (1-10 per category, relative to FTP) and power skills tiers, when any ride counts. */
+  progression?: ContextProgression | null
+}
+
+export interface ContextProgression {
+  levels: Levels
+  /** Days until each level starts to slip; 0 or less is slipping. */
+  graceDays: Levels
+  /** Tier names on the Allen and Coggan standards, recent bests (all time when none), and which table they come from. */
+  powerSkills?: { standards: string; sprint: string | null; attack: string | null; climb: string | null; riderType: string | null } | null
 }
 
 interface MmpPoint {
@@ -227,6 +241,7 @@ function athleteFacts(input: AthleteContextInput, today: DateKey) {
     eftpW: input.eftpW ?? undefined,
     weightKg: p?.weightKg,
     wPerKg: ftp && p?.weightKg ? r2(ftp.ftpW / p.weightKg) : undefined,
+    sex: p?.sex,
     age: p?.birthYear ? Number(today.slice(0, 4)) - p.birthYear : undefined,
     heightCm: p?.heightCm,
     lthr: p?.lthr,
@@ -341,6 +356,15 @@ function eventFacts(prep: Prepared, d: Detail) {
     })
 }
 
+function progressionFacts(p: ContextProgression) {
+  return {
+    scale: '1 to 10 per category, measured against current FTP; rides above a level raise it',
+    levels: Object.fromEntries(CATEGORIES.map((c) => [c, r1(p.levels[c])])),
+    slipping: CATEGORIES.filter((c) => p.levels[c] > 1.05 && p.graceDays[c] <= 0),
+    powerSkills: p.powerSkills ?? undefined,
+  }
+}
+
 function shape(input: AthleteContextInput, prep: Prepared, d: Detail) {
   const { today, fitness } = prep
   const recent = dateKeyToMs(addDays(today, -RECENT_DAYS))
@@ -369,6 +393,7 @@ function shape(input: AthleteContextInput, prep: Prepared, d: Detail) {
       .filter((a) => a.startedAt >= recent)
       .slice(-d.activities)
       .map(activityFacts),
+    trainingLevels: input.progression ? progressionFacts(input.progression) : undefined,
     workouts: input.workouts.slice(0, d.workouts).map((w) => ({
       name: clip(w.name, 80),
       sport: w.sport,

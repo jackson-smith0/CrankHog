@@ -5,7 +5,7 @@ import { recordsToStreams } from '@core/ride/streams'
 import type { RideRecord } from '@core/ride/recorder'
 import { DEFAULT_SETTINGS, mergeSettings, type AppSettings, type AppSettingsPatch } from '@shared/settings'
 import { CrankHogDb } from '../db/db'
-import { DataSync, SYNCED_TABLES, type DataCloud } from './data-sync'
+import { DataSync, LOCAL_ONLY_TABLES, SYNCED_TABLES, type DataCloud } from './data-sync'
 
 /** The server's rules in memory: one counter, and an older change never overwrites a newer one. */
 class FakeCloud implements DataCloud {
@@ -105,7 +105,8 @@ describe('cloud data sync between two devices', () => {
   })
 
   it('syncs every table the database has', () => {
-    const tables = mac.db.tables.map((t) => t.name).filter((n) => n !== 'syncState')
+    const local: readonly string[] = LOCAL_ONLY_TABLES
+    const tables = mac.db.tables.map((t) => t.name).filter((n) => !local.includes(n))
     expect([...SYNCED_TABLES].sort()).toEqual(tables.sort())
   })
 

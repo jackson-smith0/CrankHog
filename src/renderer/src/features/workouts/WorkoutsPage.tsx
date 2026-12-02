@@ -21,6 +21,7 @@ import { SessionsPanel } from '../sessions/SessionsPanel'
 import { listSessionWorkouts } from '../../workouts/sessions-repo'
 import { filterChips, filterRows, folderRows, shownPlanOf, type Filter, type Folder, type Length } from './folders'
 import { WorkoutCard } from './WorkoutCard'
+import { useProgression } from '../../db/use-progression'
 import { FolderTabs, PlanSelect, WorkoutFilterBar } from './WorkoutFolders'
 
 /** Bike workouts, which CrankHog rides on the trainer, or run, swim and other sessions, which it plans. */
@@ -42,6 +43,8 @@ const PLAN_VIEWS: SegmentedOption<PlanView>[] = [
 export function WorkoutsPage() {
   const { ftpW, known } = useFtp()
   const library = useLiveQuery(() => loadLibrary(ftpW), [ftpW])
+  const progression = useProgression()
+  const riderLevels = progression && progression.scored > 0 ? progression.state.levels : null
   const search = useSearch({ from: '/workouts' })
   const initial = search.filter
   // CrankHog's own workouts first; ?filter=mine (older links) opens your custom ones
@@ -264,12 +267,12 @@ export function WorkoutsPage() {
       {grid && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="workout-grid">
           {visible.map((r) => (
-            <WorkoutCard key={r.key} entry={r.entry} ftpW={ftpW} onOpen={() => setOpenId(r.entry.workout.id)} plan={tab === 'plan' ? { n: r.n } : undefined} />
+            <WorkoutCard key={r.key} entry={r.entry} ftpW={ftpW} riderLevels={riderLevels} onOpen={() => setOpenId(r.entry.workout.id)} plan={tab === 'plan' ? { n: r.n } : undefined} />
           ))}
         </div>
       )}
 
-      {open && <WorkoutDetailDialog entry={open} ftpW={ftpW} onClose={() => setOpenId(null)} onNotice={setNotice} />}
+      {open && <WorkoutDetailDialog entry={open} ftpW={ftpW} riderLevels={riderLevels} onClose={() => setOpenId(null)} onNotice={setNotice} />}
     </div>
   )
 }

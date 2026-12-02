@@ -435,6 +435,14 @@ test('home', async () => {
   await shot(page, 'home')
 })
 
+test('fitness, with training levels and power skills', async () => {
+  const { page } = ctx
+  await nav(page, 'Fitness')
+  await expect(page.getByTestId('progression')).toBeVisible()
+  await expect(page.getByTestId('power-skills')).toBeVisible()
+  await shot(page, 'fitness')
+})
+
 test('ride picker and ride for time', async () => {
   const { page } = ctx
   await ridePicker(page)

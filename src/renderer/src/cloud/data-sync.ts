@@ -32,7 +32,14 @@ export interface SettingsAccess {
   patch(patch: AppSettingsPatch): Promise<unknown>
 }
 
-/** Every table in the local database. A new table must be added here, or it won't sync (a test checks). */
+/**
+ * Tables that describe this device's copy only and never sync: sync's own
+ * state, and caches every device rebuilds from synced data (each ride's
+ * progression score, rebuilt from its streams).
+ */
+export const LOCAL_ONLY_TABLES = ['syncState', 'rideScores'] as const
+
+/** Every other table in the local database. A new table must be added here or to LOCAL_ONLY_TABLES, or it won't sync (a test checks). */
 export const SYNCED_TABLES = ['rides', 'rideStreams', 'workouts', 'ftpHistory', 'profile', 'kv', 'routes', 'routeRides', 'journeys', 'schedule', 'plans', 'activities', 'dayMarks', 'sessionWorkouts'] as const
 export type SyncedTable = (typeof SYNCED_TABLES)[number]
 

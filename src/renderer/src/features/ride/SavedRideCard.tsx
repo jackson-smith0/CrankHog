@@ -7,6 +7,7 @@ import { bridge } from '../../platform/bridge'
 import { rideStore, useRide } from '../../stores/ride'
 import { Button } from '../../ui/Button'
 import { formatDuration } from '../../ui/format'
+import { RideLevelsLine } from '../progression/RideLevels'
 
 /** Shown after a ride is saved: the headline numbers and what happened to the file. */
 export function SavedRideCard() {
@@ -56,8 +57,9 @@ export function SavedRideCard() {
             HR <b className="text-ink">{s.avgHr}</b> avg
           </span>
         )}
-        {s.simulated && <span className="text-accent">Simulated: not uploaded or counted in fitness.</span>}
+        {s.simulated && <span className="text-accent">Simulated: not uploaded or counted in fitness or levels.</span>}
       </div>
+      {!s.simulated && <RideLevelsLine rideId={s.id} />}
       {saved.journey && <SavedJourneyLine j={saved.journey} />}
       {uploadSkipText(saved.stravaSkip) && (
         <p className="mt-2 text-sm text-ink-dim" data-testid="strava-skip">
