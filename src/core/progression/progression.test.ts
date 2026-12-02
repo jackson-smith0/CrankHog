@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { addDays, dateKey, dateKeyToMs } from '../workout/schedule'
 import { levelsOf, type Levels } from './bands'
-import { DECAY_PER_DAY, foldProgression, GRACE_DAYS, levelsOn, raise, scoringFtp, type ProgressionRide } from './progression'
+import { DECAY_PER_DAY, foldProgression, GRACE_DAYS, levelsOn, raise, rescale, scoringFtp, type ProgressionRide } from './progression'
 
 const DAY0 = dateKeyToMs('2026-03-02') + 18 * 3_600_000 // an evening ride
 const at = (day: number) => DAY0 + day * 86_400_000
@@ -44,6 +44,17 @@ describe('raise', () => {
   })
 })
 
+describe('rescale', () => {
+  it('lowers a level at a higher FTP and raises it at a lower one, never below 1 or above 10', () => {
+    expect(rescale(5, 'threshold', 250, 275)).toBeCloseTo(1 + 4 * (250 / 275) ** 4, 5)
+    expect(rescale(5, 'threshold', 275, 250)).toBeCloseTo(1 + 4 * (275 / 250) ** 4, 5)
+    expect(rescale(1, 'threshold', 200, 300)).toBe(1)
+    expect(rescale(9, 'threshold', 300, 200)).toBe(10)
+    expect(rescale(4, 'endurance', 250, 250)).toBe(4)
+    expect(rescale(4, 'endurance', 0, 250)).toBe(4)
+  })
+})
+
 describe('foldProgression', () => {
   it('starts at 1 with no rides', () => {
     const s = foldProgression({ rides: [], ftpHistory: ftp, now: at(0) })
@@ -59,10 +70,15 @@ describe('foldProgression', () => {
     expect(s.contributions[3]!.after.threshold).toBe(s.contributions[3]!.before.threshold)
   })
 
-  it('halves the gain for a ride rated RPE 9 or more', () => {
+  it('halves the gain for a ride rated RPE 9 or more, or one that felt poor, and says which', () => {
     const s = foldProgression({ rides: [ride(0, { vo2max: 3 }, { rpe: 9 })], ftpHistory: ftp, now: at(1) })
     expect(s.levels.vo2max).toBeCloseTo(1.6)
-    expect(s.contributions[0]!.halved).toBe(true)
+    expect(s.contributions[0]!.halved).toBe('rpe')
+    const poor = foldProgression({ rides: [ride(0, { vo2max: 3 }, { feel: 2 })], ftpHistory: ftp, now: at(1) })
+    expect(poor.levels.vo2max).toBeCloseTo(1.6)
+    expect(poor.contributions[0]!.halved).toBe('feel')
+    const fine = foldProgression({ rides: [ride(0, { vo2max: 3 }, { rpe: 7, feel: 4 })], ftpHistory: ftp, now: at(1) })
+    expect(fine.contributions[0]!.halved).toBeNull()
   })
 
   it('never raises levels from an FTP test', () => {
@@ -79,15 +95,52 @@ describe('foldProgression', () => {
     expect(s.levels.threshold).toBeCloseTo(2.3) // 1 → 2.5, then −0.2
   })
 
-  it('lowers levels when FTP rises, not when it falls, and only once for a corrected typo', () => {
+  it('lowers levels when FTP rises, raises them when it falls, and undoes a corrected typo', () => {
     const rides = [ride(0, { threshold: 5.5, endurance: 4 })]
     const up = foldProgression({ rides, ftpHistory: [...ftp, { date: at(3), ftpW: 262.5 }], now: at(4) })
     expect(up.levels.threshold).toBeCloseTo(1 + 2.25 * (250 / 262.5) ** 4, 5)
     expect(up.levels.endurance).toBeCloseTo(1 + 1.5 * (250 / 262.5), 5)
     const down = foldProgression({ rides, ftpHistory: [...ftp, { date: at(3), ftpW: 230 }], now: at(4) })
-    expect(down.levels.threshold).toBeCloseTo(3.25)
+    expect(down.levels.threshold).toBeCloseTo(1 + 2.25 * (250 / 230) ** 4, 5)
+    expect(down.levels.endurance).toBeCloseTo(1 + 1.5 * (250 / 230), 5)
     const typo = foldProgression({ rides, ftpHistory: [...ftp, { date: at(2), ftpW: 300 }, { date: at(3), ftpW: 250 }, { date: at(4), ftpW: 300 }], now: at(5) })
     expect(typo.levels.threshold).toBeCloseTo(1 + 2.25 * (250 / 300) ** 4, 5)
+    const back = foldProgression({ rides, ftpHistory: [...ftp, { date: at(2), ftpW: 300 }, { date: at(3), ftpW: 250 }], now: at(4) })
+    expect(back.levels.threshold).toBeCloseTo(3.25, 5)
+  })
+
+  it('rescales on every FTP change, from the FTP each level was earned at', () => {
+    // 275 W, then ill (240 W), then part way back (260 W)
+    const hist = [{ date: at(-30), ftpW: 275 }, { date: at(3), ftpW: 240 }, { date: at(8), ftpW: 260 }]
+    const rides = [ride(0, { threshold: 5.5 }, { ftpW: 275 }), ride(5, { threshold: 7 }, { ftpW: 240 })]
+    const s = foldProgression({ rides, ftpHistory: hist, now: at(9) })
+    // the first ride's 3.25, earned at 275 W, reads higher at 240 W
+    const at240 = 1 + 2.25 * (275 / 240) ** 4
+    expect(s.contributions[1]!.before.threshold).toBeCloseTo(at240, 5)
+    // the second ride raises it at 240 W, and the climb to 260 W scales that down
+    const earned = raise(at240, 7, false)
+    expect(s.contributions[1]!.after.threshold).toBeCloseTo(earned, 5)
+    expect(s.levels.threshold).toBeCloseTo(1 + (earned - 1) * (240 / 260) ** 4, 5)
+    expect(levelsOn(s, dateKey(at(7))).threshold).toBeCloseTo(earned, 5)
+    // levels no ride touched keep the start value at any FTP
+    expect(s.levels.vo2max).toBe(1)
+  })
+
+  it('comes back to the same level when FTP returns, even after a drop that hit the top of the scale', () => {
+    const rides = [0, 1, 2, 3].map((d) => ride(d, { threshold: 10 }, { ftpW: 300 }))
+    const hist = [{ date: at(-30), ftpW: 300 }, { date: at(5), ftpW: 250 }, { date: at(7), ftpW: 300 }]
+    const s = foldProgression({ rides, ftpHistory: hist, now: at(8) })
+    const peak = s.contributions[3]!.after.threshold
+    expect(peak).toBeCloseTo(9.2, 5)
+    expect(levelsOn(s, dateKey(at(6))).threshold).toBe(10)
+    expect(s.levels.threshold).toBeCloseTo(peak, 5)
+  })
+
+  it('compares a ride with your level at the FTP it was scored at', () => {
+    // scored at 300 W while the history says 250 W: the level from 250 W reads lower at 300 W
+    const rides = [ride(0, { threshold: 5.5 }), ride(1, { threshold: 2.5 }, { ftpW: 300 })]
+    const s = foldProgression({ rides, ftpHistory: ftp, now: at(2) })
+    expect(s.contributions[1]!.before.threshold).toBeCloseTo(1 + 2.25 * (250 / 300) ** 4, 5)
   })
 
   it('slips after the grace period, faster for VO2 max than endurance, never below 1', () => {

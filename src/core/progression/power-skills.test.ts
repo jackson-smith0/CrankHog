@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { powerSkills, riderType, SKILL_ORDER, tierFloors, tierName, tierPosition, type SkillRide } from './power-skills'
+import { powerSkills, riderType, SKILL_ORDER, skillsWeightKg, tierFloors, tierName, tierPosition, type SkillRide } from './power-skills'
 import { STANDARDS, tableRow } from './standards'
 
 const DAY = 86_400_000
@@ -71,5 +71,20 @@ describe('riderType', () => {
       mmp: SKILL_ORDER.map((d) => ({ durationS: d, watts: Math.round(rowWkg(d <= 60 ? 5 : 45, d) * 70) })),
     }
     expect(riderType(powerSkills({ rides: [peaky], sex: 'male', now: NOW }))).toBe('sprinter')
+  })
+})
+
+describe('skillsWeightKg', () => {
+  const set = [{ date: NOW - 10 * DAY, weightKg: 68 }]
+  it('uses the ride’s snapshot once the rider had set a weight', () => {
+    expect(skillsWeightKg(NOW, 70, set)).toBe(70)
+  })
+  it('borrows the first weight set for rides shortly before it', () => {
+    expect(skillsWeightKg(NOW - 60 * DAY, 75, set)).toBe(68)
+  })
+  it('leaves out rides long before any weight was set, or with none set at all', () => {
+    expect(skillsWeightKg(NOW - 120 * DAY, 75, set)).toBeNull()
+    expect(skillsWeightKg(NOW, 75, [])).toBeNull()
+    expect(skillsWeightKg(NOW, 75, [{ date: NOW - DAY, weightKg: 0 }])).toBeNull()
   })
 })

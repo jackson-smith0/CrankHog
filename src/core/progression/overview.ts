@@ -1,4 +1,4 @@
-// A plain-language read of the progression levels and power skills: where you
+// A plain-language read of the training levels and power skills: where you
 // are strongest and weakest, what is about to slip, what kind of rider the
 // power skills say you are, and a workout or two that would move you on.
 
@@ -20,7 +20,7 @@ export interface ProgressionFacts {
 
 const f1 = (v: number) => v.toFixed(1)
 
-/** Productive workouts in a category, nearest to one level above yours first. */
+/** Workouts just right for you in a category (up to a level above yours), nearest to 0.6 above first. */
 export function productiveWorkouts(facts: Pick<ProgressionFacts, 'levels' | 'workouts'>, c: Category, limit = 2): string[] {
   return facts.workouts
     .filter((w) => w.primary === c && difficulty(c, w.level, facts.levels) === 'productive')
@@ -56,7 +56,7 @@ export function progressionOverview(f: ProgressionFacts): string {
   for (const c of [...CATEGORIES].filter((x) => x !== 'sprint').sort((a, b) => f.levels[a] - f.levels[b])) {
     const picks = productiveWorkouts(f, c)
     if (picks.length > 0) {
-      parts.push(`To raise ${CATEGORY_IN_TEXT[c]}, try ${list(picks)}: productive for you right now.`)
+      parts.push(`To raise ${CATEGORY_IN_TEXT[c]}, try ${list(picks)}: just right for you now.`)
       break
     }
   }

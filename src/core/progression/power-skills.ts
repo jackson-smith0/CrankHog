@@ -1,7 +1,8 @@
 // Power skills: your best W/kg at twelve durations, grouped into sprint,
 // attack and climb, and placed on rider standards (standards.ts). Each ride's
 // mean-max power is divided by that ride's own weight, so an old ride keeps
-// the weight it was ridden at. Recent means the last 8 weeks.
+// the weight it was ridden at, and a ride from before the rider ever set a
+// weight is left out (see skillsWeightKg). Recent means the last 8 weeks.
 
 import { STANDARD_ANCHORS_S, STANDARDS, type Sex } from './standards'
 
@@ -23,6 +24,31 @@ export const SKILL_ORDER: readonly number[] = SKILLS.flatMap((s) => SKILL_DURATI
 export const RECENT_DAYS = 56
 
 const DAY = 86_400_000
+/** How far after a ride the first weight the rider set may be and still stand in for its snapshot. */
+const EARLIEST_WEIGHT_LOOKAHEAD_MS = 90 * DAY
+
+/** A weight the rider set, from the day it applies. */
+export interface WeightPoint {
+  date: number
+  weightKg: number
+}
+
+/**
+ * The weight to divide a ride's power by: its own snapshot when the rider had
+ * set a weight by then; otherwise the first weight they set, if it came within
+ * 90 days; otherwise null, and the ride is left out (its snapshot is only the
+ * 75 kg default). The same rule as scoringFtp.
+ */
+export function skillsWeightKg(startedAt: number, snapshotKg: number, history: readonly WeightPoint[]): number | null {
+  let earliest: WeightPoint | null = null
+  for (const p of history) {
+    if (!(p.weightKg > 0)) continue
+    if (p.date <= startedAt && snapshotKg > 0) return snapshotKg
+    if (!earliest || p.date < earliest.date) earliest = p
+  }
+  if (earliest && earliest.date - startedAt <= EARLIEST_WEIGHT_LOOKAHEAD_MS) return earliest.weightKg
+  return null
+}
 
 export interface SkillRide {
   startedAt: number

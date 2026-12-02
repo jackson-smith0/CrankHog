@@ -1,4 +1,4 @@
-// "Threshold 5.5 · Productive": a workout's primary category and level, and
+// "Threshold 5.5 · Just right": a workout's primary category and level, and
 // how hard that is against the rider's own level there.
 import type { Levels } from '@core/progression/bands'
 import { CATEGORY_LABEL } from '@core/progression/bands'

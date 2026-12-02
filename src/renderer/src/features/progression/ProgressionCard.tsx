@@ -1,4 +1,4 @@
-// The Fitness tab's progression section: the seven levels with their change
+// The Fitness tab's training levels: the seven levels with their change
 // over four weeks, what is about to slip, the level history one category at a
 // time, a plain-language read, and what each recent ride did to the levels.
 import { Link } from '@tanstack/react-router'
@@ -13,8 +13,9 @@ import { addDays } from '@core/workout/schedule'
 import { axis } from '../../charts/style'
 import { UPlot } from '../../charts/UPlot'
 import { loadLibrary } from '../../workouts/library'
+import { useCloud } from '../../cloud/runtime'
 import type { ProgressionData } from '../../db/progression'
-import { useBackfillProgress } from '../../db/use-progression'
+import { streamsMayStillSync, useBackfillProgress } from '../../db/use-progression'
 import { Card, CardBody, CardHeader } from '../../ui/Card'
 import { Segmented } from '../../ui/Segmented'
 import { formatDate } from '../../ui/format'
@@ -66,7 +67,7 @@ export function ProgressionCard({ data, riderType }: { data: ProgressionData | u
   return (
     <Card data-testid="progression">
       <CardHeader
-        title="Progression levels"
+        title="Training levels"
         subtitle={
           ftpW
             ? `Based on ${Math.round(ftpW)} W FTP. Each ride raises the levels it trains; two weeks without a ride near a level lets it slip.`
@@ -80,15 +81,31 @@ export function ProgressionCard({ data, riderType }: { data: ProgressionData | u
           </div>
         )}
         {state ? <LevelBars levels={state.levels} note={note} /> : <div className="h-48" />}
-        {data && (data.uncounted > 0 || data.pending > 0) && (
-          <div className="text-xs text-ink-faint">
-            {data.uncounted > 0 && `${data.uncounted} older ride${data.uncounted === 1 ? '' : 's'} not counted: no FTP was set near ${data.uncounted === 1 ? 'it' : 'them'}. `}
-            {data.pending > 0 && `${data.pending} ride${data.pending === 1 ? '' : 's'} still to score.`}
-          </div>
-        )}
+        {data && <LeftOut data={data} />}
         {overview && <p className="border-t border-line pt-4 text-sm leading-relaxed text-ink-dim">{overview}</p>}
       </CardBody>
     </Card>
+  )
+}
+
+const rides = (n: number) => `${n} ride${n === 1 ? '' : 's'}`
+
+/** The rides with power that aren't in the levels, or aren't yet, and why. */
+function LeftOut({ data }: { data: ProgressionData }) {
+  const mayArrive = useCloud(streamsMayStillSync)
+  const syncing = mayArrive ? data.awaitingStreams : 0
+  const toScore = data.pending - syncing
+  const lines = [
+    data.uncounted > 0 && `${rides(data.uncounted)} not counted: no FTP was set near ${data.uncounted === 1 ? 'it' : 'them'}.`,
+    data.unscorable > 0 && `${rides(data.unscorable)} not scored: no second-by-second power was saved with ${data.unscorable === 1 ? 'it' : 'them'}.`,
+    syncing > 0 && `${rides(syncing)} waiting for ${syncing === 1 ? 'its' : 'their'} second-by-second power to sync.`,
+    toScore > 0 && `${rides(toScore)} still to score.`,
+  ].filter((x): x is string => typeof x === 'string')
+  if (lines.length === 0) return null
+  return (
+    <div className="text-xs text-ink-faint" data-testid="levels-left-out">
+      {lines.join(' ')}
+    </div>
   )
 }
 

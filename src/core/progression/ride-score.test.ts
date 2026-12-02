@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { BUILTIN_WORKOUTS } from '../workout/builtins'
-import { isStale, plannedLevels, scoreRide } from './ride-score'
+import { isStale, needsScoring, plannedLevels, scoreRide, unscoredReason } from './ride-score'
 import { SCORER_VERSION } from './score'
 
 describe('scoreRide', () => {
@@ -39,5 +39,25 @@ describe('isStale', () => {
     expect(isStale(row, 250)).toBe(false)
     expect(isStale(row, 260)).toBe(true)
     expect(isStale({ ...row, version: SCORER_VERSION - 1 }, 250)).toBe(true)
+  })
+})
+
+describe('needsScoring', () => {
+  const scored = scoreRide({ rideId: 'a', power: [100], ftpW: 250 })
+  const bare = scoreRide({ rideId: 'a', power: null, ftpW: 250, noStreams: true })
+  it('scores a ride with no streams once, and again only when its streams arrive', () => {
+    expect(bare.score).toBeNull()
+    expect(bare.noStreams).toBe(true)
+    expect(needsScoring(bare, 250, false)).toBe(false)
+    expect(needsScoring(bare, 250, true)).toBe(true)
+    expect(needsScoring(scored, 250, true)).toBe(false)
+    expect(needsScoring(undefined, 250, false)).toBe(true)
+    expect(needsScoring(bare, 260, false)).toBe(true)
+  })
+  it('says why a row has no score', () => {
+    expect(unscoredReason(scored)).toBeNull()
+    expect(unscoredReason(bare)).toBe('no-streams')
+    expect(unscoredReason(scoreRide({ rideId: 'a', power: new Float32Array([Number.NaN]), ftpW: 250 }))).toBe('no-power')
+    expect('noStreams' in scored).toBe(false)
   })
 })

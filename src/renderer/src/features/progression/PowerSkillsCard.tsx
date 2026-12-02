@@ -4,13 +4,14 @@
 import { durationLabel, riderType, RIDER_TYPE_LABEL, SKILL_LABEL, SKILLS, tierName } from '@core/progression/power-skills'
 import { TIER_EXAMPLES } from '@core/progression/standards'
 import type { Sex } from '@core/progression/standards'
+import { Link } from '@tanstack/react-router'
 import { SkillsLegend, SkillsRadar } from '../../charts/SkillsRadar'
 import { SKILL_COLOR } from '../../charts/slots'
-import { updateProfile } from '../../db/athlete-repo'
 import type { PowerSkillsData } from '../../db/progression'
 import { Card, CardBody, CardHeader } from '../../ui/Card'
 import { Segmented } from '../../ui/Segmented'
 import { formatDate } from '../../ui/format'
+import { saveStandards, standardsOptions, withArticle } from './power-skills-copy'
 
 const STANDARDS_NAME: Record<Sex, string> = { female: "women's", male: "men's" }
 
@@ -18,15 +19,20 @@ export function SexChoice({ value, label = 'Rank me against' }: { value: Sex | n
   return (
     <div className="flex flex-wrap items-center gap-3 text-sm">
       <span className="text-ink-dim">{label}</span>
-      <Segmented
-        ariaLabel="Rider standards"
-        value={value ?? ('' as Sex)}
-        onChange={(v) => void updateProfile({ sex: v })}
-        options={[
-          { value: 'female', label: "Women's standards" },
-          { value: 'male', label: "Men's standards" },
-        ]}
-      />
+      <Segmented ariaLabel="Rider standards" value={value ?? 'unset'} onChange={saveStandards} options={standardsOptions()} />
+    </div>
+  )
+}
+
+/** Where to set a weight, when none is set. */
+function WeightPrompt({ unweighed }: { unweighed: number }) {
+  return (
+    <div className="rounded-xl border border-line bg-panel-2 px-4 py-3 text-sm" data-testid="power-skills-weight">
+      <span className="text-ink-dim">Power skills are W/kg, so they need your weight. </span>
+      <Link to="/settings" search={{ tab: 'athlete' }} className="text-accent underline underline-offset-2">
+        Set your weight in Settings
+      </Link>
+      {unweighed > 0 && <span className="text-ink-dim">, and {unweighed === 1 ? 'your ride with power counts' : `your ${unweighed} rides with power count`}.</span>}
     </div>
   )
 }
@@ -44,6 +50,7 @@ export function PowerSkillsCard({ data }: { data: PowerSkillsData | undefined })
         subtitle={`Best W/kg at twelve durations on the Allen and Coggan rider standards${sex ? ` (${STANDARDS_NAME[sex]})` : ''}. Each ring is the floor of the next tier.`}
       />
       <CardBody className="@container space-y-4">
+        {data && !data.weightSet && <WeightPrompt unweighed={data.unweighed} />}
         {sex === null && (
           <div className="rounded-xl border border-line bg-panel-2 px-4 py-3">
             <SexChoice value={null} />
@@ -51,7 +58,9 @@ export function PowerSkillsCard({ data }: { data: PowerSkillsData | undefined })
           </div>
         )}
         {!skills || !any ? (
-          <div className="flex h-40 items-center justify-center text-sm text-ink-faint">Ride with power and set your weight, and your skills fill in.</div>
+          <div className="flex h-40 items-center justify-center text-sm text-ink-faint">
+            {data && !data.weightSet ? 'Your skills fill in once your weight is set.' : 'Ride with power, and your skills fill in.'}
+          </div>
         ) : (
           <>
             <div className="mx-auto w-full max-w-md">
@@ -68,13 +77,18 @@ export function PowerSkillsCard({ data }: { data: PowerSkillsData | undefined })
                       {SKILL_LABEL[s]}
                     </div>
                     <div className="font-display text-base font-semibold leading-tight">{v === null ? '—' : name(v)}</div>
-                    {v !== null && Math.floor(v) >= 1 && <div className="text-xs text-ink-faint">Like a {TIER_EXAMPLES[Math.min(7, Math.floor(v) - 1)]} rider</div>}
+                    {v !== null && Math.floor(v) >= 1 && <div className="text-xs text-ink-faint">Like {withArticle(TIER_EXAMPLES[Math.min(7, Math.floor(v) - 1)]!)} rider</div>}
                   </div>
                 )
               })}
             </div>
-            {type && <div className="text-sm text-ink-dim">The shape says {type === 'all-rounder' ? 'an' : 'a'} {RIDER_TYPE_LABEL[type]}.</div>}
+            {type && <div className="text-sm text-ink-dim">The shape says {withArticle(RIDER_TYPE_LABEL[type])}.</div>}
           </>
+        )}
+        {data && data.weightSet && data.unweighed > 0 && (
+          <div className="text-xs text-ink-faint">
+            {data.unweighed} older ride{data.unweighed === 1 ? '' : 's'} left out: no weight was set near {data.unweighed === 1 ? 'it' : 'them'}.
+          </div>
         )}
       </CardBody>
     </Card>

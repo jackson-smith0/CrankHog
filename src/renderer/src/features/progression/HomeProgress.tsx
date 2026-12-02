@@ -1,4 +1,4 @@
-// The home page's glance at progression: the seven levels and the power
+// The home page's glance at training levels: the seven levels and the power
 // skills radar, small, each linking to the full read on the Fitness page.
 // Hidden until a ride counts, so a new rider sees nothing empty.
 import { Link } from '@tanstack/react-router'
@@ -18,7 +18,7 @@ export function HomeProgress() {
     <section className="mt-4 grid gap-4 lg:grid-cols-2" aria-label="Progress" data-testid="home-progress">
       <Link to="/fitness" className={card}>
         <div className="mb-3 flex items-baseline justify-between gap-3">
-          <div className="eyebrow text-ink-faint">Progression levels</div>
+          <div className="eyebrow text-ink-faint">Training levels</div>
           {progression.state.ftpW && <div className="text-xs text-ink-faint">Based on {Math.round(progression.state.ftpW)} W FTP</div>}
         </div>
         <LevelBars levels={progression.state.levels} compact />

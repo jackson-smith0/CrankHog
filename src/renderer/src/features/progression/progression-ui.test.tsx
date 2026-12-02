@@ -23,7 +23,7 @@ describe('WorkoutLevelChip', () => {
   const th = workoutLevels(BUILTIN_WORKOUTS.find((w) => w.name === 'Threshold 2×20')!, 250)
   it('shows the category, the level and the difficulty for this rider', () => {
     render(<WorkoutLevelChip levels={th} rider={{ ...levelsOf(1), threshold: 5 }} />)
-    expect(screen.getByTestId('workout-level').textContent).toBe('Threshold 5.5 · Productive')
+    expect(screen.getByTestId('workout-level').textContent).toBe('Threshold 5.5 · Just right')
   })
   it('leaves out the difficulty before any ride counts, and shows nothing for recovery', () => {
     const { unmount } = render(<WorkoutLevelChip levels={th} rider={null} />)

@@ -20,6 +20,10 @@ describe('difficulty', () => {
     expect(difficulty(null, 0, rider)).toBe('recovery')
   })
 
+  it('names the labels in CrankHog’s own words', () => {
+    expect(Object.values(DIFFICULTY_LABEL)).toEqual(['Easy', 'Doable', 'Just right', 'Hard', 'Very hard', 'Too hard for now'])
+  })
+
   it('has interface copy without exclamation marks', () => {
     for (const s of [...Object.values(DIFFICULTY_LABEL), ...Object.values(DIFFICULTY_HINT)]) expect(s).not.toContain('!')
   })

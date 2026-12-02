@@ -46,7 +46,8 @@ export interface ProfileEntry {
   id?: number
   /** Effective from (epoch ms). The latest entry at or before a date applies. */
   from: number
-  weightKg: number
+  /** Unset until the rider enters one (older versions stored the 75 kg default here). */
+  weightKg?: number
   lthr?: number
   maxHr?: number
   restHr?: number

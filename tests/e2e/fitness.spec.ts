@@ -47,34 +47,62 @@ async function seed(page: Page) {
   })
 }
 
-test('the Fitness tab scores past rides into progression levels and draws power skills; Home shows both', async () => {
+test('the Fitness tab scores past rides into training levels and draws power skills; Home shows both', async () => {
   const { page } = ctx
   await seed(page)
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Fitness', exact: true }).click()
 
   const levels = page.getByTestId('progression')
   await expect(levels).toBeVisible()
+  await expect(levels).toContainText('Training levels')
   await expect(levels).toContainText('Based on 250 W FTP')
   // 2×20 at threshold takes threshold from 1 well up the scale
   await expect.poll(async () => Number((await levels.getByTestId('level-threshold').getAttribute('aria-label'))?.split(' ').at(-1))).toBeGreaterThan(2)
   await expect(page.getByTestId('contributions')).toContainText('Threshold 2×20')
   await expect(page.getByTestId('contributions')).toContainText('Threshold 1.0 →')
+  // the ride with power but no streams is not scored, says why, and isn't "still to score" forever
+  await expect(page.getByTestId('levels-left-out')).toHaveText('1 ride not scored: no second-by-second power was saved with it.')
+  await expect(levels.getByRole('status')).toHaveCount(0)
 
+  // no weight set yet: power skills ask for one instead of using 75 kg
   const skills = page.getByTestId('power-skills')
+  await expect(page.getByTestId('power-skills-weight')).toContainText('Set your weight in Settings')
+  await expect(page.getByTestId('power-bests')).toHaveCount(0)
+  // standards can be chosen, and cleared again
   await skills.getByRole('radio', { name: "Men's standards", exact: true }).click()
   await expect(skills).toContainText("(men's)")
+  await page.getByRole('link', { name: 'Set your weight in Settings' }).click()
+  await expect(page.getByRole('radio', { name: "Men's", exact: true })).toHaveAttribute('aria-checked', 'true')
+  const weight = page.getByRole('spinbutton', { name: 'Weight' })
+  await expect(weight).toHaveValue('')
+  await weight.fill('72')
+  await weight.press('Tab')
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Fitness', exact: true }).click()
+  await expect(page.getByTestId('power-skills-weight')).toHaveCount(0)
   await expect(skills.getByRole('img', { name: /Power skills/ })).toBeVisible()
   await expect(page.getByTestId('power-bests')).toContainText('3.39 W/kg')
 
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Home', exact: true }).click()
   await expect(page.getByTestId('home-progress')).toBeVisible()
+  await expect(page.getByTestId('home-progress')).toContainText('Training levels')
 
   // the ride itself says what it did
   await page.goto(page.url().replace(/#.*$/, '#/history/threshold'))
   await expect(page.getByTestId('ride-levels')).toContainText('Threshold')
   await expect(page.getByTestId('ride-levels')).toContainText('Effect on your levels')
 
-  // a ride with no streams doesn't break anything
+  // a ride with no streams says why it isn't scored, not that it is being scored
   await page.goto(page.url().replace(/#.*$/, '#/history/bare'))
   await expect(page.getByText('Something went wrong')).toHaveCount(0)
+  await expect(page.getByTestId('ride-levels-why')).toContainText('none was saved with this ride')
+  await expect(page.getByTestId('ride-levels')).not.toContainText('Scoring this ride')
+  await expect(page.getByTestId('ride-levels')).not.toContainText('no FTP was set')
+
+  // Not set clears the standards choice
+  await page.getByRole('link', { name: 'Settings', exact: true }).click()
+  await page.getByRole('tab', { name: 'Athlete & FTP' }).click()
+  await page.getByRole('radio', { name: 'Not set', exact: true }).click()
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Fitness', exact: true }).click()
+  await expect(page.getByTestId('power-skills')).not.toContainText("(men's)")
+  await expect(page.getByTestId('power-skills').getByRole('radio', { name: 'Not set', exact: true })).toHaveAttribute('aria-checked', 'true')
 })

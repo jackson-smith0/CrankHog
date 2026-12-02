@@ -38,9 +38,12 @@ export function updateProfile(patch: Partial<Omit<ProfileEntry, 'id' | 'from'>>)
   // one read-modify-write at a time: two quick edits (weight, then max HR) must not each start from the old row
   const run = profileWrites.then(async () => {
     const cur = await currentProfile()
-    // two edits in one millisecond tie on `from`; the index then orders them by id, so the later one wins
-    const next: ProfileEntry = { weightKg: DEFAULT_WEIGHT_KG, ...cur, ...patch, from: Date.now() }
+    // two edits in one millisecond tie on `from`; the index then orders them by id, so the later one wins.
+    // No weight is made up here: a rider who never set one has none (athleteSnapshot falls back to the default).
+    const next: ProfileEntry = { ...cur, ...patch, from: Date.now() }
     delete next.id
+    // a field patched to undefined is cleared, not stored as undefined
+    for (const k of Object.keys(next) as (keyof ProfileEntry)[]) if (next[k] === undefined) delete next[k]
     const id = await db().profile.add(next)
     return { ...next, id: id as number }
   })

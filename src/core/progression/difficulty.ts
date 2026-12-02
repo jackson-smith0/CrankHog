@@ -1,24 +1,25 @@
 // How hard a workout is for this rider: its level in its primary category
-// against the rider's progression level there.
+// against the rider's training level there. The internal keys predate the
+// labels; only the labels are shown.
 
 import type { Category, Levels } from './bands'
 
 export type Difficulty = 'recovery' | 'achievable' | 'productive' | 'stretch' | 'breakthrough' | 'notRecommended'
 
 export const DIFFICULTY_LABEL: Readonly<Record<Difficulty, string>> = {
-  recovery: 'Recovery',
-  achievable: 'Achievable',
-  productive: 'Productive',
-  stretch: 'Stretch',
-  breakthrough: 'Breakthrough',
-  notRecommended: 'Not recommended',
+  recovery: 'Easy',
+  achievable: 'Doable',
+  productive: 'Just right',
+  stretch: 'Hard',
+  breakthrough: 'Very hard',
+  notRecommended: 'Too hard for now',
 }
 
 export const DIFFICULTY_HINT: Readonly<Record<Difficulty, string>> = {
   recovery: 'Easy riding: it trains no category.',
   achievable: 'At or below your level. Good for a busy or tired day.',
   productive: 'Up to one level above yours. This is what raises your level.',
-  stretch: 'One to two levels above yours. Expect it to be hard, and rest after.',
+  stretch: 'One to two levels above yours. Expect it to hurt, and rest after.',
   breakthrough: 'Two to three levels above yours. Save it for a fresh day.',
   notRecommended: 'More than three levels above yours. You will probably not finish it.',
 }

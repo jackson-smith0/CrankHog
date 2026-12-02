@@ -18,7 +18,7 @@ export function WorkoutCard({
   entry: LibraryEntry
   ftpW: number
   onOpen: () => void
-  /** The rider's progression levels, for the difficulty label. */
+  /** The rider's training levels, for the difficulty label. */
   riderLevels?: Levels | null
   /** On the Training plan folder: its place in the plan, when one plan is shown. */
   plan?: { n?: number }

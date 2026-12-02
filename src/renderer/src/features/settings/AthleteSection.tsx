@@ -13,6 +13,7 @@ import { cn } from '../../ui/cn'
 import { Field, Input, NumberInput, Section } from '../../ui/form'
 import { THIS_DEVICE } from '../../platform/where'
 import { Segmented } from '../../ui/Segmented'
+import { saveStandards, standardsOptions } from '../progression/power-skills-copy'
 
 const SOURCE_LABEL: Record<string, string> = {
   'test-20min': '20-min test',
@@ -34,8 +35,8 @@ export function AthleteSection() {
   const currentFtp = history?.[0]?.ftpW ?? null
   const [ftpDraft, setFtpDraft] = useState<number | null>(null)
   const units = useSettings((s) => s.weightUnit)
-  const kg = profile?.weightKg ?? 75
-  const weightShown = Math.round(displayWeightKg(kg, units) * 10) / 10
+  const kg = profile?.weightKg ?? null
+  const weightShown = kg === null ? null : Math.round(displayWeightKg(kg, units) * 10) / 10
 
   const saveFtp = async () => {
     if (!ftpDraft || ftpDraft < 50 || ftpDraft > 700) return
@@ -88,7 +89,7 @@ export function AthleteSection() {
       </Section>
 
       <Section title="Body & heart" description="Used for W/kg, heart-rate zones and the physics that turns watts into virtual speed.">
-        <Field label="Weight">
+        <Field label="Weight" hint={kg === null ? 'Not set yet. W/kg and the power skills chart need it; until then rides use 75 kg for virtual speed.' : undefined}>
           <div className="flex flex-wrap items-center gap-3">
             <DraftNumber
               value={weightShown}
@@ -111,16 +112,8 @@ export function AthleteSection() {
         <Field label="Resting HR">
           <DraftNumber value={profile?.restHr ?? null} onCommit={(v) => void updateProfile({ restHr: v ?? undefined })} unit="bpm" min={30} max={100} aria-label="Resting HR" />
         </Field>
-        <Field label="Power standards" hint="Which Allen and Coggan rider standards the power skills chart on the Fitness page ranks you against.">
-          <Segmented
-            ariaLabel="Power standards"
-            value={profile?.sex ?? ('' as 'female')}
-            onChange={(v) => void updateProfile({ sex: v })}
-            options={[
-              { value: 'female', label: "Women's" },
-              { value: 'male', label: "Men's" },
-            ]}
-          />
+        <Field label="Power standards" hint="Which Allen and Coggan rider standards the power skills chart on the Fitness page ranks you against. Not set uses the men's.">
+          <Segmented ariaLabel="Power standards" value={profile?.sex ?? 'unset'} onChange={saveStandards} options={standardsOptions(true)} />
         </Field>
       </Section>
 

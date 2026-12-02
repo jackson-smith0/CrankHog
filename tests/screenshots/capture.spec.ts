@@ -435,7 +435,7 @@ test('home', async () => {
   await shot(page, 'home')
 })
 
-test('fitness, with progression levels and power skills', async () => {
+test('fitness, with training levels and power skills', async () => {
   const { page } = ctx
   await nav(page, 'Fitness')
   await expect(page.getByTestId('progression')).toBeVisible()

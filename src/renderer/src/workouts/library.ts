@@ -30,7 +30,7 @@ export interface LibraryEntry {
   planOrder?: number
   timeline: Timeline
   stats: WorkoutStats
-  /** Level in each progression category; null for FTP tests, which have none. */
+  /** Level in each training category; null for FTP tests, which have none. */
   levels: WorkoutLevels | null
 }
 

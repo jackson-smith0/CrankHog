@@ -1,4 +1,4 @@
-// Seven labelled bars on a 0-10 scale: the progression levels. The bar wears
+// Seven labelled bars on a 0-10 scale: the training levels. The bar wears
 // the category's zone colour; every number and label stays in text inks.
 import { CATEGORIES, CATEGORY_LABEL, CATEGORY_ZONE, type Category, type Levels } from '@core/progression/bands'
 import { MAX_LEVEL } from '@core/progression/score'
@@ -19,7 +19,7 @@ export function LevelBars({
   className?: string
 }) {
   return (
-    <div className={cn(compact ? 'space-y-1.5' : 'space-y-4', className)} role="list" aria-label="Progression levels">
+    <div className={cn(compact ? 'space-y-1.5' : 'space-y-4', className)} role="list" aria-label="Training levels">
       {CATEGORIES.map((c) => (
         <div key={c} role="listitem" className="flex items-center gap-3 text-sm" data-testid={`level-${c}`} aria-label={`${CATEGORY_LABEL[c]} ${formatLevel(levels[c])}`}>
           <div className={cn('shrink-0 text-ink-dim', compact ? 'w-20 text-xs' : 'w-24')}>{CATEGORY_LABEL[c]}</div>

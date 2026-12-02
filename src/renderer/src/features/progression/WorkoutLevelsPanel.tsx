@@ -24,12 +24,12 @@ export function WorkoutLevelsPanel({ levels, rider }: { levels: WorkoutLevels; r
               {d && rider && p && (
                 <span className="text-ink-dim">
                   {' · '}
-                  {DIFFICULTY_LABEL[d]} for you (your level {formatLevel(rider[p])})
+                  {DIFFICULTY_LABEL[d]} at your level of {formatLevel(rider[p])}
                 </span>
               )}
             </>
           ) : (
-            <span className="text-ink-dim">Recovery: it trains no category</span>
+            <span className="text-ink-dim">Easy: it trains no category</span>
           )}
         </div>
       </div>

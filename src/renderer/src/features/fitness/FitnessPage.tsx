@@ -32,7 +32,7 @@ export function FitnessPage() {
   const latest = pmc?.at(-1)
   return (
     <div className="mx-auto max-w-6xl px-4 md:px-8 pb-12">
-      <PageHeader title="Fitness" subtitle="Training load from every sport; progression levels, power skills, FTP and your power curve from rides. Simulated rides are excluded." />
+      <PageHeader title="Fitness" subtitle="Training load from every sport; training levels, power skills, FTP and your power curve from rides. Simulated rides are excluded." />
 
       <div className="mb-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat label="Fitness (CTL)" value={latest ? Math.round(latest.ctl) : null} />

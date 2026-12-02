@@ -102,14 +102,15 @@ describe('athleteContext', () => {
     expect(c.calendar[0]?.date).toBe('2026-11-03 Tue')
   })
 
-  it('adds progression levels and power skills when any ride counts, and leaves them out otherwise', () => {
-    expect(parse(athleteContext(input())).progression).toBeUndefined()
+  it('adds training levels when any ride counts, and leaves them out otherwise', () => {
+    expect(parse(athleteContext(input())).trainingLevels).toBeUndefined()
     const levels = { endurance: 4.06, tempo: 3, sweetSpot: 5.5, threshold: 5.44, vo2max: 4, anaerobic: 1, sprint: 2 }
     const graceDays = { endurance: 10, tempo: 10, sweetSpot: 10, threshold: 10, vo2max: -3, anaerobic: 10, sprint: 10 }
-    const c = parse(athleteContext(input({ progression: { levels, graceDays, powerSkills: { sprint: 'Fair', attack: 'Good', climb: 'Good', riderType: 'all-rounder' } } })))
-    expect(c.progression?.levels.threshold).toBe(5.4)
-    expect(c.progression?.slipping).toEqual(['vo2max'])
-    expect(c.progression?.powerSkills?.climb).toBe('Good')
+    const c = parse(athleteContext(input({ progression: { levels, graceDays } })))
+    expect(c.trainingLevels?.levels.threshold).toBe(5.4)
+    expect(c.trainingLevels?.slipping).toEqual(['vo2max'])
+    // nothing from the women's or men's standards
+    expect(JSON.stringify(c.trainingLevels)).not.toMatch(/powerSkills|riderType|tier|sex/i)
   })
 
   it('gives the athlete as of today', () => {
