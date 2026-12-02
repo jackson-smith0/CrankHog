@@ -28,4 +28,27 @@ describe('claimsCard', () => {
     ])
       expect(claimsCard(text), text).toBe(false)
   })
+
+  // a reply that mentions a card it isn't making ("Making the card…" then nothing, and the rider asks where it is)
+  it('lets a card that is none, an earlier one or one for later through', () => {
+    for (const text of [
+      'Your pending card still demotes Placid to B so Dallas owns the countdown. You have not applied that shit. Leave it, or kill it.',
+      'There is **no card** because I did **not** change a goddamn thing.',
+      'Words do not print a card. No proposal, no paperwork.',
+      "Words don't print a card.",
+      'Want **both tagged A**? Say it. I will put the bastard on a card the second you pick one.',
+      'Your last card is still sitting there.',
+      'Say the word and it goes on a card.',
+    ])
+      expect(claimsCard(text), text).toBe(false)
+  })
+
+  it('still spots a card in this reply next to talk of another', () => {
+    for (const text of [
+      'There is no excuse. **Card. Now.** Apply it and that session lands on today.',
+      'Your pending card is dead. Fine. The new card has both races as A.',
+      "Not fake news. Open the card when you're ready.",
+    ])
+      expect(claimsCard(text), text).toBe(true)
+  })
 })

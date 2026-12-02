@@ -7,10 +7,25 @@
 
 const APOS = `['’]`
 
+/** "open the card", "card is coming", but not a report card or a red card */
+const CARD = /(?<!\b(?:report|red|yellow|credit|wild|trump|post|birthday|business|score)\s)\bcards?\b/i
+
+/**
+ * A sentence about a card that isn't this reply's: none ("there is no card",
+ * "words don't print a card"), an earlier one ("your pending card still
+ * demotes Placid"), or one offered for later ("I'll put it on a card the
+ * second you pick one"). Talking about those is fine; only a reply that
+ * talks as though it has a card needs its call.
+ */
+const NOT_THIS_REPLY = new RegExp(
+  `\\b(?:no|not|never|without|pending|earlier|last|previous|old|existing|if|once|when|the second|the moment|as soon as|say the word)\\b|n${APOS}t\\b`,
+  'i',
+)
+
 /** Words a reply only uses when it comes with a card: a proposal, a plan draft, or a change it claims to have made. */
 const CLAIMS: readonly RegExp[] = [
-  // "open the card", "card is coming", but not a report card or a red card
-  /(?<!\b(?:report|red|yellow|credit|wild|trump|post|birthday|business|score)\s)\bcards?\b/i,
+  // "Apply the card", "open this card"
+  /\b(?:apply|open|check)\s+(?:the|this)\s+cards?\b/i,
   // "hit Apply", "press apply"
   /\b(?:hit|press|tap|click|smash|push)\s+(?:the\s+)?apply\b/i,
   // "Apply it and…", "apply the change"
@@ -27,7 +42,7 @@ const CLAIMS: readonly RegExp[] = [
 
 /** Whether a reply talks as though it came with a card. */
 export function claimsCard(text: string): boolean {
-  return CLAIMS.some((re) => re.test(text))
+  return CLAIMS.some((re) => re.test(text)) || text.split(/(?<=[.!?])\s+|\n+/).some((s) => CARD.test(s) && !NOT_THIS_REPLY.test(s))
 }
 
 /** What CrankHog says, straight after a reply that talks of a card it didn't make, to get the call. */
