@@ -160,7 +160,7 @@ A plain-language paragraph, following the pattern of `core/metrics/fitness-overv
 
 ### Other core edits
 - `core/progression/ride-score.ts`: the cached row (`scoreRide`, `plannedLevels`, `isStale`). `finalizeRide` is unchanged (see below).
-- `core/ai/athlete-context.ts`: an optional `progression` input, sent as a small `trainingLevels` key in `shape()` that fits every DETAIL tier: the levels and what is slipping. Power skills tiers and the rider type are never sent: they come from the women's or men's table, and with the W/kg and best power the coach already gets they would show which one the rider chose. The same context reaches Claude over MCP.
+- `core/ai/athlete-context.ts`: an optional `progression` input, sent as a small `trainingLevels` key in `shape()` that fits every DETAIL tier: the levels, what is slipping, and the power skills tiers and rider type, with the standards table they come from. The athlete facts carry the profile's `sex` when it is set. The coach may see all of it, weight and sex included (Ray's decision, December 2026). The same context reaches Claude over MCP.
 
 ## Persistence (renderer, Dexie)
 **`db/db.ts`:**
