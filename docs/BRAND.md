@@ -281,9 +281,41 @@ scenery.
 **Reduce Motion stops all of it:** the layers hold still and the distance
 boards don't appear.
 
+## The Pixel Road
+
+A second world, by choice: a tab beside the ride-along that draws the ride as a
+16-bit side-scroller (`src/core/pixel-road/`). It is the one place the app is
+allowed to play, and it says so by looking like a game, not like CrankHog's
+instrument panel. The rules of the ride-along scene don't carry over; these do.
+
+- **Full colour, on purpose.** Each of the five biomes (meadow, mountains,
+  canyon, coast, city) has its own hand-picked palette of about 32 colours, by
+  day and by night, kept in `palettes.ts`. Nothing outside the scene borrows
+  them: the panel, its tabs and its type are ordinary theme tokens.
+- **Sir Loin is still the only pink thing.** No scenery colour sits in his rose
+  (a test checks every palette, by day, by night and under cloud). His pixel
+  self keeps his marks: the cap in the accent with the track's red and white
+  stripes, the flat lid, a monocle glint, a tusk up in clear air that never
+  touches the snout, and a Night outline.
+- **No people but the cast.** The tram is empty; the city has lit windows, not
+  passers-by. The coach wears a jersey in their own hue, never a pixelated face.
+- **Nothing flashes.** No lightning, no blinking lamps or antenna lights; the
+  lighthouse sweeps a slow beam. Weather fades over 20 seconds and a sunset over
+  four minutes.
+- **Day or night is the rider's own.** After sunset where they are (the main city
+  of their time zone), every biome is under the moon.
+- **The hills are drawn, not ridden.** They tilt and stand the riders, and never
+  touch the trainer, so the grade in the metric boxes is always the ride's real
+  one. Distance boards count the ride's real distance, in the rider's units.
+- **The metrics float in boxes** in the sky, clear of the riders (a layout test
+  proves it at every size). They keep the night steps in both themes, like the
+  mini-HUD, because they sit on a full-colour scene. The watts box takes its
+  power zone's colour; the number stays in ink and the zone is named beside it.
+- **Reduce Motion freezes it** to a still that updates once a second.
+
 ## Imagery
 
-- **No stock photos, no illustrations of people, no generated art.** The interface is type, numbers and charts. The ride-along scene is drawn, not photographic, and has no people in it — the only figures are the coaches, the rider and the hog.
+- **No stock photos, no illustrations of people, no generated art.** The interface is type, numbers and charts. The ride-along scene and the Pixel Road are drawn, not photographic, and have no people in them — the only figures are the coaches, the rider and the hog.
 - **The exceptions are Sir Loin,** who is drawn, **and Bibi and The Donald:** photo heads on a cartoon bike.
   - Only public-domain or openly licensed photos, approved file by file.
   - Cut to the head, never distorted.
