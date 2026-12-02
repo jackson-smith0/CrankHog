@@ -26,6 +26,7 @@ import { useReducedMotion } from '../../ui/use-reduced-motion'
 import { keepCreditsFolded } from './credits'
 import { currentPace, frameDue } from './frame-pace'
 import { addPhotoLayers, regionalPhotosCover } from './photos'
+import { removeMap } from './remove-map'
 import { carvedTerrainTiles } from './terrain'
 import { tileBox, type Box } from './rider/features'
 import { riderLayer, type Placed } from './rider/rider-layer'
@@ -562,7 +563,8 @@ export function TileMap({ course, tick, zoom, tilt, height, fill = false, labels
       ro.disconnect()
       unfold()
       clearTimeout(timer)
-      map.remove()
+      // the riders' layer with it: map.remove() alone never frees a custom layer (see removeMap)
+      removeMap(map)
       mapRef.current = null
       readyFor.current = null
       dot.current = null
@@ -952,7 +954,7 @@ export function TileMap({ course, tick, zoom, tilt, height, fill = false, labels
       el.removeEventListener('wheel', onWheel)
       el.removeEventListener('dblclick', onReset)
       el.style.cursor = ''
-      // when the map itself is being made again (the theme, or 2D and 3D), it has already gone
+      // when the ride ends or the map itself is made again (the theme, or 2D and 3D), it has already gone, the riders with it
       if (mapRef.current !== map) return
       if (map.getLayer(riders.id)) map.removeLayer(riders.id)
       map.setCenterClampedToGround(true)
