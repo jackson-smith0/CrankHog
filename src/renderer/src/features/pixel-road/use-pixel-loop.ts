@@ -1,0 +1,211 @@
+// The Pixel Road's frame loop. It reads the ride from the stores (never React
+// state), hands a scene to the pure renderer in core and copies the pixels to
+// the canvas. Capped at 30 fps, paused while the window is hidden, and a still
+// frame once a second under Reduce Motion. It never touches the trainer.
+import { useEffect, type RefObject } from 'react'
+import {
+  ART_H,
+  BIOMES,
+  biomeAt,
+  castScreenX,
+  createWorld,
+  describeWeather,
+  followCamera,
+  HOG_IN_SHOT_M,
+  nightAmount,
+  placeForZone,
+  Raster,
+  renderFrame,
+  seedFromId,
+  SpriteCache,
+  standingNext,
+  visualGradePct,
+  weatherNow,
+  weatherTimeline,
+  PX_PER_M,
+  type CastInput,
+  type CastKind,
+  type PixelLayout,
+  type WeatherKind,
+  type World,
+  type WeatherTimeline,
+} from '@core/pixel-road'
+import { advanceHogRace } from '../../brand/hog/useHogRace'
+import { advanceRideAlong } from '../../coach/ride-along/race'
+import { liveStore } from '../../stores/live'
+import { rideStore, riderSpeedKmh } from '../../stores/ride'
+import { settingsStore } from '../../stores/settings'
+
+const FRAME_MS = 1000 / 30
+const COACH_RPM = 88
+const HOG_RPM = 94
+const TAU = Math.PI * 2
+
+export interface Place {
+  biome: string
+  weather: WeatherKind
+}
+
+/**
+ * Where the view is, kept across remounts and tab switches so the world
+ * doesn't jump: one per ride, started over when the ride changes.
+ */
+const view = {
+  rideId: '' as string,
+  world: null as World | null,
+  weather: null as WeatherTimeline | null,
+  cameraM: 0,
+  animS: 0,
+  crank: { rider: 0, coach: 0, hog: 0 } as Record<CastKind, number>,
+  standing: { rider: false, coach: false, hog: false } as Record<CastKind, boolean>,
+  caches: { sprites: new SpriteCache(), sky: new Map<string, Uint32Array>() },
+}
+
+function forRide(rideId: string, distanceM: number): void {
+  if (view.rideId === rideId && view.world) return
+  const seed = seedFromId(rideId)
+  view.rideId = rideId
+  view.world = createWorld(seed)
+  view.weather = weatherTimeline(seed)
+  view.cameraM = distanceM
+  view.animS = 0
+}
+
+function clockNight(): number {
+  const zone = (() => {
+    try {
+      return Intl.DateTimeFormat().resolvedOptions().timeZone
+    } catch {
+      return undefined
+    }
+  })()
+  const now = Date.now()
+  return nightAmount(now, placeForZone(zone, new Date(now).getTimezoneOffset()))
+}
+
+export function usePixelLoop(
+  canvas: RefObject<HTMLCanvasElement | null>,
+  layout: PixelLayout | null,
+  o: { ftpW: number; coachHue: number; reduced: boolean; onPlace: (p: Place) => void },
+): void {
+  const { ftpW, coachHue, reduced, onPlace } = o
+  useEffect(() => {
+    const el = canvas.current
+    if (!el || !layout) return
+    const ctx = el.getContext('2d')
+    if (!ctx) return
+    // the raster draws straight into the image's pixels: no copy per frame
+    const image = new ImageData(layout.artW, ART_H)
+    const raster = new Raster(layout.artW, ART_H, new Uint32Array(image.data.buffer))
+    let night = clockNight()
+    let lastNightCheck = performance.now()
+    let last = 0
+    let lastPlace = ''
+
+    const draw = (now: number) => {
+      const ride = rideStore.getState()
+      const live = liveStore.getState()
+      forRide(ride.rideId ?? 'preview', ride.snapshot?.distanceM ?? 0)
+      const world = view.world!
+      const dt = last === 0 ? 0 : Math.min(0.5, (now - last) / 1000)
+      last = now
+      if (now - lastNightCheck > 60_000) {
+        night = clockNight()
+        lastNightCheck = now
+      }
+
+      const state = ride.snapshot?.state
+      const power = live.power3s ?? live.power ?? 0
+      const moving = state === 'riding' || (!ride.active && power > 0)
+      const speedMps = moving ? (riderSpeedKmh(ride.plan, live.speedKmh) ?? 0) / 3.6 : 0
+      const target = ride.active && ride.snapshot ? ride.snapshot.distanceM : null
+      if (!reduced) {
+        view.cameraM = followCamera(view.cameraM, target, speedMps, dt)
+        view.animS += dt
+        if (moving) {
+          view.crank.rider += ((live.cadence ?? 0) / 60) * TAU * dt
+          view.crank.coach += (COACH_RPM / 60) * TAU * dt
+          view.crank.hog += (HOG_RPM / 60) * TAU * dt
+        }
+      } else if (target !== null) view.cameraM = Math.max(view.cameraM, target)
+
+      const coachGap = advanceRideAlong(now, ftpW).gapM
+      const hogGap = advanceHogRace(now, ftpW).gapM
+      const mix = biomeAt(world, view.cameraM)
+      const weather = weatherNow(view.weather!, ride.snapshot?.movingS ?? 0, mix)
+
+      const cast: CastInput[] = []
+      const add = (kind: CastKind, gapM: number) => {
+        const x = castScreenX(layout, kind, gapM)
+        const m = view.cameraM + (x - layout.riderX) / PX_PER_M
+        view.standing[kind] = standingNext(view.standing[kind], visualGradePct(world, m))
+        const crank = view.crank[kind]
+        cast.push({
+          kind,
+          x,
+          crankRad: crank,
+          wheelM: view.cameraM + gapM,
+          standing: view.standing[kind],
+          bob: view.standing[kind] && !reduced && Math.sin(crank * 2) > 0 ? 1 : 0,
+          jerseyHue: kind === 'coach' ? coachHue : undefined,
+        })
+      }
+      // the far lane first, so you ride in front of them
+      add('coach', coachGap)
+      if (Math.abs(hogGap) <= HOG_IN_SHOT_M) add('hog', hogGap)
+      add('rider', 0)
+
+      const imperial = settingsStore.getState().units === 'imperial'
+      renderFrame(
+        raster,
+        {
+          world,
+          artW: layout.artW,
+          riderX: layout.riderX,
+          cameraM: view.cameraM,
+          animS: view.animS,
+          weather,
+          night,
+          cast,
+          boards: imperial ? { unitM: 1609.344, label: 'mi' } : { unitM: 1000, label: 'km' },
+        },
+        view.caches,
+      )
+      ctx.putImageData(image, 0, 0)
+
+      const here = mix.t < 0.5 ? mix.a : mix.b
+      const place = `${here}|${describeWeather(weather)}`
+      if (place !== lastPlace) {
+        lastPlace = place
+        onPlace({ biome: BIOMES[here].name, weather: describeWeather(weather) })
+      }
+    }
+
+    let raf = 0
+    let timer: ReturnType<typeof setInterval> | null = null
+    let prev = 0
+    if (reduced) {
+      draw(performance.now())
+      timer = setInterval(() => draw(performance.now()), 1000)
+    } else {
+      const step = (now: number) => {
+        raf = requestAnimationFrame(step)
+        if (document.hidden || now - prev < FRAME_MS - 1) return
+        prev = now
+        draw(now)
+      }
+      raf = requestAnimationFrame(step)
+    }
+    // keep both races going while the window is hidden and frames are skipped
+    const races = setInterval(() => {
+      if (!document.hidden) return
+      advanceRideAlong(performance.now(), ftpW)
+      advanceHogRace(performance.now(), ftpW)
+    }, 500)
+    return () => {
+      cancelAnimationFrame(raf)
+      if (timer) clearInterval(timer)
+      clearInterval(races)
+    }
+  }, [canvas, layout, ftpW, coachHue, reduced, onPlace])
+}

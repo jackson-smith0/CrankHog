@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown, ChevronUp, Volume2, VolumeX } from 'lucide-react'
-import { MAX_GAP_M, RIDE_ALONG_START, coachPaceW, gapLabel, stepRideAlong } from '@core/coach'
+import { MAX_GAP_M, gapLabel } from '@core/coach'
 import { PRIORITY } from '@core/persona'
 import { HogHead } from '../../brand/hog/HogHead'
 import { HogVerge } from '../../brand/hog/HogVerge'
@@ -8,7 +8,7 @@ import { advanceHogRace } from '../../brand/hog/useHogRace'
 import { useFtp } from '../../db/use-athlete'
 import { getRuntime } from '../../runtime/composition'
 import { liveStore } from '../../stores/live'
-import { rideStore, riderSpeedKmh, useRide } from '../../stores/ride'
+import { useRide } from '../../stores/ride'
 import { patchSettings, settingsStore, useSettings } from '../../stores/settings'
 import { Button } from '../../ui/Button'
 import { cn } from '../../ui/cn'
@@ -24,6 +24,7 @@ import { CoachHead, RiderHead } from '../heads'
 import { Cyclist } from './Cyclist'
 import { KmBoard } from './KmBoard'
 import { Scenery } from './Scenery'
+import { advanceRideAlong, rideAlongState } from './race'
 
 // The ride-along: you and your coach on a little road, the coach pacing at
 // the target. Ease off and they ride away and shout; push and you drop them.
@@ -45,7 +46,7 @@ const HOG_IN_SHOT_M = 70
 const HOG_ROAM = 0.46
 const riderCadence = () => liveStore.getState().cadence
 /** How far the road has run, for the scenery to drift against. */
-const sceneRoadM = () => race.state.roadM
+const sceneRoadM = () => rideAlongState().roadM
 
 const toggleMute = () => getRuntime().rides.command({ type: 'muteCoach' })
 
@@ -100,14 +101,13 @@ export function RideAlong({ switcher = null }: { switcher?: ReactNode }) {
   )
 }
 
-/** The gap in words, updated a few times a second from the race below (or from its own loop when folded). */
-function GapReadout({ name, ftpW }: { name: string; ftpW: number }) {
+/** The gap in words, updated a few times a second from the shared race (advanced here too when folded). */
+export function GapReadout({ name, ftpW }: { name: string; ftpW: number }) {
   const units = useSettings((s) => s.units)
-  const [label, setLabel] = useState(() => gapLabel(race.state.gapM, name, units))
+  const [label, setLabel] = useState(() => gapLabel(rideAlongState().gapM, name, units))
   useEffect(() => {
     const id = setInterval(() => {
-      advance(performance.now(), ftpW)
-      setLabel(gapLabel(race.state.gapM, name, units))
+      setLabel(gapLabel(advanceRideAlong(performance.now(), ftpW).gapM, name, units))
     }, 500)
     return () => clearInterval(id)
   }, [name, ftpW, units])
@@ -122,33 +122,10 @@ function GapReadout({ name, ftpW }: { name: string; ftpW: number }) {
 export function RideAlongClock() {
   const { ftpW } = useFtp()
   useEffect(() => {
-    const id = setInterval(() => advance(performance.now(), ftpW), 500)
+    const id = setInterval(() => advanceRideAlong(performance.now(), ftpW), 500)
     return () => clearInterval(id)
   }, [ftpW])
   return null
-}
-
-/**
- * One race for the whole app, so folding the panel or switching ride views
- * doesn't reset who's ahead. Advanced by whichever scene is on screen, and
- * started over for every new ride.
- */
-const race = { state: RIDE_ALONG_START, rideId: null as string | null, last: 0 }
-
-function advance(now: number, ftpW: number): void {
-  const ride = rideStore.getState()
-  if (ride.rideId !== race.rideId) {
-    race.rideId = ride.rideId
-    race.state = RIDE_ALONG_START
-  }
-  const dt = race.last === 0 ? 0 : (now - race.last) / 1000
-  race.last = now
-  const f = liveStore.getState()
-  // waiting for the first pedal stroke holds still too
-  const paused = ride.snapshot?.state === 'paused' || ride.snapshot?.state === 'waiting'
-  // nobody is riding: hold still rather than let the coach ride off
-  if (paused || (!ride.active && !(f.power3s ?? f.power))) return
-  race.state = stepRideAlong(race.state, dt, { watts: f.power3s ?? f.power, kmh: riderSpeedKmh(ride.plan, f.speedKmh) }, coachPaceW(f.trainer.targetW, ftpW))
 }
 
 function Scene({ personaId, name, coachOn, muted, ftpW }: { personaId: string; name: string; coachOn: boolean; muted: boolean; ftpW: number }) {
@@ -163,9 +140,9 @@ function Scene({ personaId, name, coachOn, muted, ftpW }: { personaId: string; n
     let raf = 0
     let timer: ReturnType<typeof setInterval> | null = null
     const draw = () => {
-      advance(performance.now(), ftpW)
+      const state = advanceRideAlong(performance.now(), ftpW)
       const w = sceneRef.current?.clientWidth ?? 0
-      const x = (race.state.gapM / MAX_GAP_M) * ROAM * w
+      const x = (state.gapM / MAX_GAP_M) * ROAM * w
       if (coachRef.current) coachRef.current.style.transform = `translateX(${x.toFixed(1)}px)`
       // Sir Loin rides the same road, placed by his own race: he drifts into
       // shot when you close on him and out of it when he's up the road, which
@@ -178,9 +155,9 @@ function Scene({ personaId, name, coachOn, muted, ftpW }: { personaId: string; n
       }
       // lane markings scroll by at the rider's speed: 1 m of road is 8 px
       if (!reduced) {
-        if (roadRef.current) roadRef.current.style.backgroundPositionX = `${(-(race.state.roadM * 8) % 64).toFixed(1)}px`
+        if (roadRef.current) roadRef.current.style.backgroundPositionX = `${(-(state.roadM * 8) % 64).toFixed(1)}px`
         // the fence is further away, so it drifts by slower
-        if (fenceRef.current) fenceRef.current.style.backgroundPositionX = `${(-(race.state.roadM * 3) % 56).toFixed(1)}px`
+        if (fenceRef.current) fenceRef.current.style.backgroundPositionX = `${(-(state.roadM * 3) % 56).toFixed(1)}px`
       }
     }
     if (reduced) timer = setInterval(draw, 1000)

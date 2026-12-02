@@ -85,6 +85,21 @@
   --color-cadence: #348dd7;
   --color-speed: #2f9e71;
   --color-wbal: #8c69c5;
+
+  /* The Pixel Road's floating metric boxes sit over a full-colour scene, so,
+     like the mini-HUD, they keep the night steps in both themes: these are
+     never redefined for Track day. */
+  --color-hud-z1: #7f8a99;
+  --color-hud-z2: #2997fe;
+  --color-hud-z3: #37b858;
+  --color-hud-z4: #ead33f;
+  --color-hud-z5: #e88826;
+  --color-hud-z6: #f23c4f;
+  --color-hud-z7: #a26ad5;
+  --color-hud-panel: #111d36;
+  --color-hud-ink: #eff4fa;
+  --color-hud-ink-dim: #bdccde;
+  --color-hud-line: #eff4fa;
 }
 
 /* Route grade: a sequential one-hue ramp (OKLCH h 45) in six classes,

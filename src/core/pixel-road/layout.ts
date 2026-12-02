@@ -75,8 +75,9 @@ export function pixelLayout(cssW: number, dpr: number): PixelLayout {
 /** Where a rider sits across the screen, art px, from their gap to you in metres (positive is ahead). */
 export function castScreenX(l: PixelLayout, kind: CastKind, gapM: number): number {
   if (kind === 'rider') return l.riderX
-  if (kind === 'coach') return l.riderX + clamp(gapM / MAX_GAP_M, -1, 1) * l.artW * 0.28
-  return l.riderX + clamp(gapM / HOG_IN_SHOT_M, -1.2, 1.2) * l.artW * 0.46
+  // level with you, the coach rides a wheel ahead in the far lane and Sir Loin a little further, so nobody is drawn on top of anyone
+  if (kind === 'coach') return l.riderX + 26 + clamp(gapM / MAX_GAP_M, -1, 1) * l.artW * 0.28
+  return l.riderX + 56 + clamp(gapM / HOG_IN_SHOT_M, -1.2, 1.2) * l.artW * 0.46
 }
 
 /** The screen rectangle a rider's pixels cover, art px. `roadHeight` is the drawn road's height there; `bob` lifts a standing rider. */
