@@ -228,9 +228,12 @@ describe('speak with the natural voices', () => {
     const slow = deferred<unknown>()
     sayResult = () => slow.promise
     const onEnd = vi.fn()
+    // the clock pinned from the start: read live, a tick between this test's reading and speak()'s own made the line
+    // exactly LATE_FALLBACK_MS late, not past it, and the Mac voice said it (the v1.6.1 tag run)
     const t0 = Date.now()
+    const now = vi.spyOn(Date, 'now').mockReturnValue(t0)
     speak('Ten seconds.', { prefs: natural, hint: fenrir, onEnd })
-    vi.spyOn(Date, 'now').mockReturnValue(t0 + LATE_FALLBACK_MS + 1)
+    now.mockReturnValue(t0 + LATE_FALLBACK_MS + 1)
     slow.resolve({ ok: false, error: 'The natural voice took too long' })
     await settle()
     expect(macSaid).toEqual([])
