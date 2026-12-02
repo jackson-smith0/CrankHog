@@ -24,8 +24,9 @@ export const SKILL_ORDER: readonly number[] = SKILLS.flatMap((s) => SKILL_DURATI
 export const RECENT_DAYS = 56
 
 const DAY = 86_400_000
-/** How far after a ride the first weight the rider set may be and still stand in for its snapshot. */
-const EARLIEST_WEIGHT_LOOKAHEAD_MS = 90 * DAY
+/** How many days after a ride the first weight the rider set may be and still stand in for its snapshot. */
+export const WEIGHT_LOOKAHEAD_DAYS = 90
+const EARLIEST_WEIGHT_LOOKAHEAD_MS = WEIGHT_LOOKAHEAD_DAYS * DAY
 
 /** A weight the rider set, from the day it applies. */
 export interface WeightPoint {

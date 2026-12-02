@@ -136,6 +136,59 @@ describe('foldProgression', () => {
     expect(s.levels.threshold).toBeCloseTo(peak, 5)
   })
 
+  describe('keeps the part above 10 when a lower FTP pushes a level past the top, through slipping and misses', () => {
+    const T = DECAY_PER_DAY.threshold
+    // the threshold level at `toW` for one earned at `fromW`, not held to the scale
+    const read = (level: number, fromW: number, toW: number) => 1 + (level - 1) * (fromW / toW) ** 4
+    // three threshold rides at 300 W take it 1 → 3.5 → 6 → 8; it starts to slip on day 16
+    const toEight = [0, 1, 2].map((d) => ride(d, { threshold: 10 }, { ftpW: 300 }))
+    const at300 = { date: at(-30), ftpW: 300 }
+
+    it('undoes a mistyped FTP corrected the next day, while the level slips', () => {
+      const hist = [at300, { date: at(20), ftpW: 200 }, { date: at(21), ftpW: 300 }]
+      const s = foldProgression({ rides: toEight, ftpHistory: hist, now: at(21) })
+      // days 16-19 slip at 300 W, day 20 at 200 W (where it reads 36), day 21 at 300 W again
+      const want = read(read(8 - 4 * T, 300, 200) - T, 200, 300) - T
+      expect(s.levels.threshold).toBeCloseTo(want, 5)
+      const clean = foldProgression({ rides: toEight, ftpHistory: [at300], now: at(21) })
+      expect(clean.levels.threshold).toBeCloseTo(8 - 6 * T, 5)
+      // within one day's slip of never having had the typo (not 1.8)
+      expect(Math.abs(s.levels.threshold - clean.levels.threshold)).toBeLessThan(T)
+    })
+
+    it('comes back after a 20-day dip from 300 to 250 W', () => {
+      const hist = [at300, { date: at(10), ftpW: 250 }, { date: at(30), ftpW: 300 }]
+      const s = foldProgression({ rides: toEight, ftpHistory: hist, now: at(30) })
+      // shown as 10 through the dip; days 16-29 slip at 250 W, day 30 at 300 W
+      expect(levelsOn(s, dateKey(at(20))).threshold).toBe(10)
+      const want = read(read(8, 300, 250) - 14 * T, 250, 300) - T
+      expect(s.levels.threshold).toBeCloseTo(want, 5)
+      expect(s.levels.threshold).toBeGreaterThan(7.5)
+    })
+
+    it('loses only a day of slipping to a one-day lower FTP entry', () => {
+      // 1 → 3.5 → 6 → 6.7
+      const rides = [ride(0, { threshold: 10 }, { ftpW: 300 }), ride(1, { threshold: 9.9 }, { ftpW: 300 }), ride(2, { threshold: 6.7 }, { ftpW: 300 })]
+      const hist = [at300, { date: at(20), ftpW: 250 }, { date: at(21), ftpW: 300 }]
+      const s = foldProgression({ rides, ftpHistory: hist, now: at(25) })
+      expect(s.contributions[2]!.after.threshold).toBeCloseTo(6.7, 5)
+      expect(read(6.7 - 4 * T, 300, 250)).toBeGreaterThan(10) // the clamp would have bitten
+      const want = read(read(6.7 - 4 * T, 300, 250) - T, 250, 300) - 5 * T
+      expect(s.levels.threshold).toBeCloseTo(want, 5)
+    })
+
+    it('takes a missed workout’s 0.2 off the level as it reads at the lower FTP, not off the 10 shown', () => {
+      const planned = { primary: 'threshold' as const, levels: { ...levelsOf(0), threshold: 10 } }
+      const hist = [at300, { date: at(5), ftpW: 250 }, { date: at(7), ftpW: 300 }]
+      const rides = [...toEight, ride(6, { threshold: 2 }, { ftpW: 250, planned })]
+      const s = foldProgression({ rides, ftpHistory: hist, now: at(7) })
+      expect(s.contributions[3]!.missed).toBe('threshold')
+      expect(s.contributions[3]!.before.threshold).toBe(10)
+      expect(s.levels.threshold).toBeCloseTo(read(read(8, 300, 250) - 0.2, 250, 300), 5)
+      expect(s.levels.threshold).toBeGreaterThan(7.8)
+    })
+  })
+
   it('compares a ride with your level at the FTP it was scored at', () => {
     // scored at 300 W while the history says 250 W: the level from 250 W reads lower at 300 W
     const rides = [ride(0, { threshold: 5.5 }), ride(1, { threshold: 2.5 }, { ftpW: 300 })]

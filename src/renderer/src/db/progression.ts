@@ -4,7 +4,7 @@
 // FTP), a few rides at a time, never while a ride is recording.
 import { foldProgression, scoringFtp, type FtpPoint, type ProgressionRide, type ProgressionState } from '@core/progression/progression'
 import { isStale, needsScoring, scoreRide, unscoredReason, type RideScoreRow } from '@core/progression/ride-score'
-import { powerSkills, skillsWeightKg, type PowerSkills, type WeightPoint } from '@core/progression/power-skills'
+import { powerSkills, skillsWeightKg, WEIGHT_LOOKAHEAD_DAYS, type PowerSkills, type WeightPoint } from '@core/progression/power-skills'
 import type { RideSummary } from '@core/ride/types'
 import { rideStore } from '../stores/ride'
 import { currentProfile, ftpHistory } from './athlete-repo'
@@ -205,6 +205,8 @@ export interface PowerSkillsData {
   weightSet: boolean
   /** Real rides with power left out because no weight was set near them. */
   unweighed: number
+  /** Of those, the ones a weight set now would bring in: the last WEIGHT_LOOKAHEAD_DAYS days. */
+  unweighedRecent: number
 }
 
 /** Power skills from each real ride's mean-max power and weight on the day. No streams needed. */
@@ -212,15 +214,20 @@ export async function powerSkillsData(now = Date.now()): Promise<PowerSkillsData
   const [rides, profile, profiles] = await Promise.all([realRides(0), currentProfile(now), db().profile.toArray()])
   const sex = profile?.sex ?? null
   const weights: WeightPoint[] = profiles.flatMap((p) => (p.weightKg && p.weightKg > 0 ? [{ date: p.from, weightKg: p.weightKg }] : []))
+  const recentFrom = now - WEIGHT_LOOKAHEAD_DAYS * 86_400_000
   let unweighed = 0
+  let unweighedRecent = 0
   const skills = powerSkills({
     rides: rides.map((r) => {
       const weightKg = skillsWeightKg(r.startedAt, r.athlete?.weightKg ?? 0, weights)
-      if (weightKg === null && r.avgPower !== null && (r.mmp?.length ?? 0) > 0) unweighed++
+      if (weightKg === null && r.avgPower !== null && (r.mmp?.length ?? 0) > 0) {
+        unweighed++
+        if (r.startedAt >= recentFrom) unweighedRecent++
+      }
       return { startedAt: r.startedAt, weightKg: weightKg ?? 0, mmp: r.mmp ?? [] }
     }),
     sex: sex ?? 'male',
     now,
   })
-  return { skills, sex, weightSet: (profile?.weightKg ?? 0) > 0, unweighed }
+  return { skills, sex, weightSet: (profile?.weightKg ?? 0) > 0, unweighed, unweighedRecent }
 }

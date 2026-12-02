@@ -11,7 +11,7 @@ import type { PowerSkillsData } from '../../db/progression'
 import { Card, CardBody, CardHeader } from '../../ui/Card'
 import { Segmented } from '../../ui/Segmented'
 import { formatDate } from '../../ui/format'
-import { saveStandards, standardsOptions, withArticle } from './power-skills-copy'
+import { saveStandards, standardsOptions, weightPromptTail, withArticle } from './power-skills-copy'
 
 const STANDARDS_NAME: Record<Sex, string> = { female: "women's", male: "men's" }
 
@@ -25,14 +25,14 @@ export function SexChoice({ value, label = 'Rank me against' }: { value: Sex | n
 }
 
 /** Where to set a weight, when none is set. */
-function WeightPrompt({ unweighed }: { unweighed: number }) {
+function WeightPrompt({ recent, unweighed }: { recent: number; unweighed: number }) {
   return (
     <div className="rounded-xl border border-line bg-panel-2 px-4 py-3 text-sm" data-testid="power-skills-weight">
       <span className="text-ink-dim">Power skills are W/kg, so they need your weight. </span>
       <Link to="/settings" search={{ tab: 'athlete' }} className="text-accent underline underline-offset-2">
         Set your weight in Settings
       </Link>
-      {unweighed > 0 && <span className="text-ink-dim">, and {unweighed === 1 ? 'your ride with power counts' : `your ${unweighed} rides with power count`}.</span>}
+      <span className="text-ink-dim">{weightPromptTail(recent, unweighed)}</span>
     </div>
   )
 }
@@ -50,7 +50,7 @@ export function PowerSkillsCard({ data }: { data: PowerSkillsData | undefined })
         subtitle={`Best W/kg at twelve durations on the Allen and Coggan rider standards${sex ? ` (${STANDARDS_NAME[sex]})` : ''}. Each ring is the floor of the next tier.`}
       />
       <CardBody className="@container space-y-4">
-        {data && !data.weightSet && <WeightPrompt unweighed={data.unweighed} />}
+        {data && !data.weightSet && <WeightPrompt recent={data.unweighedRecent} unweighed={data.unweighed} />}
         {sex === null && (
           <div className="rounded-xl border border-line bg-panel-2 px-4 py-3">
             <SexChoice value={null} />

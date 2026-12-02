@@ -105,10 +105,20 @@ export function scoringFtp(startedAt: number, snapshotFtpW: number, history: rea
 const clampLevel = (v: number) => Math.min(MAX_LEVEL, Math.max(START_LEVEL, v))
 const daysBetween = (a: DateKey, b: DateKey) => Math.round((dateKeyToMs(b) - dateKeyToMs(a)) / 86_400_000)
 
+/**
+ * A level earned at `fromW` as it reads at `toW`, before it is held to the
+ * 1-10 scale. Above 10 is kept: the replay slips and penalises this value, so
+ * a drop in FTP that pushes a level past the top loses nothing when FTP comes
+ * back.
+ */
+function stretch(level: number, c: Category, fromW: number, toW: number): number {
+  if (!(fromW > 0) || !(toW > 0) || fromW === toW) return level
+  return 1 + (level - 1) * (fromW / toW) ** FTP_EXPONENT[c]
+}
+
 /** A level earned at `fromW`, as it reads at `toW`: lower at a higher FTP, higher at a lower one. */
 export function rescale(level: number, c: Category, fromW: number, toW: number): number {
-  if (!(fromW > 0) || !(toW > 0) || fromW === toW) return level
-  return clampLevel(1 + (level - 1) * (fromW / toW) ** FTP_EXPONENT[c])
+  return clampLevel(stretch(level, c, fromW, toW))
 }
 
 /** The level change one ride makes, before the FTP and decay rules. */
@@ -119,7 +129,11 @@ export function raise(level: number, rideLevel: number, halved: boolean): number
   return clampLevel(level + step)
 }
 
-/** A level and the FTP it was earned at (0 for the start level, which reads the same at any FTP). */
+/**
+ * A level and the FTP it was earned at (0 for the start level, which reads the
+ * same at any FTP). The level may be above 10 (see stretch); it is only held
+ * to the scale when shown.
+ */
 interface Held {
   level: number
   ftpW: number
@@ -140,7 +154,8 @@ export function foldProgression(input: { rides: readonly ProgressionRide[]; ftpH
   if (!first) return { levels: levelsOf(START_LEVEL), history, contributions, graceDays: levelsOf(GRACE_DAYS), ftpW: latestFtp }
 
   const held = Object.fromEntries(CATEGORIES.map((c) => [c, { level: START_LEVEL, ftpW: 0 }])) as Record<Category, Held>
-  const levelsAt = (ftpW: number): Levels => mapLevels((c) => rescale(held[c].level, c, held[c].ftpW, ftpW))
+  const rawAt = (c: Category, ftpW: number) => stretch(held[c].level, c, held[c].ftpW, ftpW)
+  const levelsAt = (ftpW: number): Levels => mapLevels((c) => clampLevel(rawAt(c, ftpW)))
   const start = dateKey(first.startedAt)
   const lastKept = Object.fromEntries(CATEGORIES.map((c) => [c, start])) as Record<Category, DateKey>
   // the FTP in force on the day being replayed; rides before the first entry were scored at it (see scoringFtp)
@@ -153,33 +168,38 @@ export function foldProgression(input: { rides: readonly ProgressionRide[]; ftpH
     while (ri < rides.length && dateKey(rides[ri]!.startedAt) === d) {
       const r = rides[ri++]!
       // read at the FTP the ride was scored at, so its levels and yours compare like for like
-      const before = levelsAt(r.ftpW)
-      const after = { ...before }
+      const raw = mapLevels((c) => rawAt(c, r.ftpW))
+      const before = mapLevels((c) => clampLevel(raw[c]))
+      const next = { ...raw }
       const halved = r.rpe !== undefined && r.rpe >= HARD_RPE ? 'rpe' : r.feel !== undefined && r.feel <= POOR_FEEL ? 'feel' : null
       const counts = r.kind !== 'ftp-test'
       for (const c of CATEGORIES) {
         const l = r.levels[c]
         if (l > 0 && l >= before[c] - MAINTAIN_MARGIN) lastKept[c] = d
-        if (counts) after[c] = raise(before[c], l, halved !== null)
+        // a raise only happens below 10, where the shown level is the raw one
+        const up = counts ? raise(before[c], l, halved !== null) : before[c]
+        if (up > before[c]) next[c] = up
       }
       let missed: Category | null = null
       const p = r.planned
       if (counts && p?.primary) {
         const c = p.primary
         const plannedLevel = p.levels[c]
-        if (plannedLevel >= before[c] && r.levels[c] < plannedLevel - MISS_MARGIN && after[c] <= before[c]) {
-          after[c] = clampLevel(before[c] - MISS_PENALTY)
+        if (plannedLevel >= before[c] && r.levels[c] < plannedLevel - MISS_MARGIN && next[c] <= raw[c]) {
+          next[c] = Math.max(START_LEVEL, raw[c] - MISS_PENALTY)
           missed = c
         }
       }
       // a level this ride moved is now earned at its FTP; the others keep theirs
-      for (const c of CATEGORIES) if (after[c] !== before[c]) held[c] = { level: after[c], ftpW: r.ftpW }
+      for (const c of CATEGORIES) if (next[c] !== raw[c]) held[c] = { level: next[c], ftpW: r.ftpW }
+      const after = mapLevels((c) => clampLevel(next[c]))
       contributions.push({ rideId: r.id, date: d, startedAt: r.startedAt, name: r.name, rideLevels: r.levels, before, after, missed, halved, counts })
     }
     for (const c of CATEGORIES) {
       if (daysBetween(lastKept[c], d) < GRACE_DAYS) continue
-      const cur = rescale(held[c].level, c, held[c].ftpW, ftpNow)
-      const next = clampLevel(cur - DECAY_PER_DAY[c])
+      // slip the unclamped level, so the part above 10 at a lower FTP survives
+      const cur = rawAt(c, ftpNow)
+      const next = Math.max(START_LEVEL, cur - DECAY_PER_DAY[c])
       if (next !== cur) held[c] = { level: next, ftpW: ftpNow }
     }
     history.push({ date: d, levels: levelsAt(ftpNow) })

@@ -66,7 +66,7 @@ test('the Fitness tab scores past rides into training levels and draws power ski
 
   // no weight set yet: power skills ask for one instead of using 75 kg
   const skills = page.getByTestId('power-skills')
-  await expect(page.getByTestId('power-skills-weight')).toContainText('Set your weight in Settings')
+  await expect(page.getByTestId('power-skills-weight')).toHaveText('Power skills are W/kg, so they need your weight. Set your weight in Settings, and your ride with power from the last 90 days counts.')
   await expect(page.getByTestId('power-bests')).toHaveCount(0)
   // standards can be chosen, and cleared again
   await skills.getByRole('radio', { name: "Men's standards", exact: true }).click()

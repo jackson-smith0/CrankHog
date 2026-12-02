@@ -209,9 +209,12 @@ describe('database version 8', () => {
 
   it('leaves rides out of power skills until a weight is set, rather than using the 75 kg default', async () => {
     await seedRide('a')
+    await seedRide('old', T0 - 120 * DAY)
     const none = await powerSkillsData()
     expect(none.weightSet).toBe(false)
-    expect(none.unweighed).toBe(1)
+    expect(none.unweighed).toBe(2)
+    // only the ride from the last 90 days would count if a weight were set now
+    expect(none.unweighedRecent).toBe(1)
     expect(none.skills.durations.every((d) => d.allTime === null)).toBe(true)
     // choosing standards before a weight doesn't make one up
     await updateProfile({ sex: 'male' })
@@ -221,7 +224,8 @@ describe('database version 8', () => {
     await updateProfile({ weightKg: 70 })
     const set = await powerSkillsData()
     expect(set.weightSet).toBe(true)
-    expect(set.unweighed).toBe(0)
+    expect(set.unweighed).toBe(1)
+    expect(set.unweighedRecent).toBe(0)
     expect(set.skills.durations.find((d) => d.durationS === 300)!.allTime!.wkg).toBeCloseTo(244 / 70)
   })
 

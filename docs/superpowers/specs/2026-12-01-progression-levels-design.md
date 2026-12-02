@@ -124,7 +124,7 @@ A workout with no primary category is labelled "Easy". The code's keys (`achieva
 - **FTP tests** (`kind === 'ftp-test'`) keep levels from decaying but never raise them.
 - **FTP changes:** each level keeps the FTP it was earned at, F_earned (the scoring FTP of the ride that last moved it, or the FTP on the day it last slipped). It reads at any FTP F as PL' = 1 + (PL−1)·(F_earned/F)^p, clamped to 1–10.
   - So every FTP change rescales every level: a rise lowers it, a drop raises it. Going 275 → 240 → 260 W reads levels earned at 240 W lower at 260 W, and a typo that is corrected undoes itself.
-  - Rescaling on read, not by rewriting the level, means a drop that pushes a level past 10 loses nothing when FTP comes back.
+  - Rescaling on read, not by rewriting the level, means a drop that pushes a level past 10 loses nothing when FTP comes back. Slipping and the missed-workout penalty work on that unclamped level too (at the FTP of the day), so the part above 10 survives them; only the level shown is held to 1–10.
   - A ride's own levels are compared with yours at the FTP it was scored at.
   - p: endurance 1, tempo 3, sweet spot 4, threshold 4, VO2 3, anaerobic 2, sprint 1.
   - Entries on the same day collapse to the last one.
@@ -138,8 +138,8 @@ A workout with no primary category is labelled "Easy". The code's keys (`achieva
   - attack: 2, 3, 5, 10 min;
   - climb: 15, 20, 30, 45, 60 min.
 - **W/kg per ride:** each ride's `mmp` divided by that ride's weight snapshot. Best of the last 8 weeks against all time.
-  - `skillsWeightKg` mirrors `scoringFtp`: the snapshot counts once the rider had set a weight; otherwise the first weight they set stands in if it came within 90 days; otherwise the ride is left out, because its snapshot is only the 75 kg default. The card asks for a weight until one is set.
-  - `updateProfile` no longer writes the 75 kg default into a new profile row, so choosing standards (or any other field) before a weight doesn't make one up. Rows older versions wrote that way still read as a set weight.
+  - `skillsWeightKg` mirrors `scoringFtp`: the snapshot counts once the rider had set a weight; otherwise the first weight they set stands in if it came within 90 days; otherwise the ride is left out, because its snapshot is only the 75 kg default. The card asks for a weight until one is set, and says which rides that brings in: those from the last 90 days.
+  - `updateProfile` no longer writes the 75 kg default into a new profile row, so choosing standards (or any other field) before a weight doesn't make one up. Rows older versions wrote that way still read as a set weight, and so do new ones a device still on 1.5.0 writes and syncs.
 - **Tier:** 1–8, from the Allen & Coggan power-profile table (8 categories, untrained to world class; anchors at 5 s, 1 min, 5 min and FT ≈ 60 min). Each duration is interpolated on a log-duration scale, by sex.
 - **Skill score:** the mean tier of its durations.
 - **The table must come from a published copy:** *Training and Racing with a Power Meter*, with edition and page cited in a comment. Never from memory. If no verifiable copy can be found, stop and ask.
