@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { addDays, dateKey } from '@core/workout/schedule'
 import { db } from '../db/db'
-import { addMark, nextEvent, removeMark, updateMark } from './day-marks-repo'
+import { addMark, removeMark, upcomingEvents, updateMark } from './day-marks-repo'
 import { addToPlan, createPlan, putOnCalendar } from './plans-repo'
 
 const today = dateKey(Date.now())
@@ -51,12 +51,12 @@ describe('events and days off', () => {
     expect(await planned()).toEqual([addDays(monday, 1)])
   })
 
-  it('finds the next A event, today included, for the countdown on Home', async () => {
+  it('finds every event from today on, whatever its priority, for the countdown on Home', async () => {
     await addMark({ date: addDays(today, -3), kind: 'event', name: 'Gone', priority: 'A' })
     await addMark({ date: addDays(today, 40), kind: 'event', name: 'Later', priority: 'A' })
     await addMark({ date: addDays(today, 10), kind: 'event', name: 'Smaller', priority: 'B' })
-    await addMark({ date: addDays(today, 20), kind: 'event', name: 'Gran fondo', priority: 'A' })
-    expect(await nextEvent(Date.now())).toMatchObject({ name: 'Gran fondo', days: 20 })
-    expect(await nextEvent(Date.now(), 'B')).toMatchObject({ name: 'Smaller', days: 10 })
+    await addMark({ date: today, kind: 'event', name: 'Club race', priority: 'C' })
+    await addMark({ date: addDays(today, 5), kind: 'travel' })
+    expect((await upcomingEvents(Date.now())).map((e) => e.name).sort()).toEqual(['Club race', 'Later', 'Smaller'])
   })
 })

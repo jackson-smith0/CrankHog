@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { Link } from '@tanstack/react-router'
 import { ArrowRight, Play } from 'lucide-react'
 import { previewLine } from '@core/coach'
+import { daysToGo, type Countdown } from '@core/home/countdown'
 import { heroWords } from '@core/home/hero'
 import { rivalTaunt } from '@core/home/rival'
 import { CRANK_BLUR_MS, CRANK_IDLE, crankHog, crankLevel, crankSpeed, type Crank } from '@core/mascot/crank'
@@ -15,6 +16,7 @@ import { useCoachPack } from '../../coach/custom'
 import { useSettings } from '../../stores/settings'
 import { isNative } from '../../platform/native'
 import { Button } from '../../ui/Button'
+import { cn } from '../../ui/cn'
 import { HOG_LANE, HOG_LAP_S, HOG_SCALE, weekRiders } from './track'
 import type { ScheduledWorkout } from '@core/workout/schedule'
 import { PlannedWorkoutDialog } from '../plan/PlannedWorkoutDialog'
@@ -35,7 +37,7 @@ export function HomeHero({
   suggested,
   reason,
   today = null,
-  event = null,
+  countdown = null,
 }: {
   rides: readonly RideSummary[]
   tsb: number | null
@@ -44,8 +46,8 @@ export function HomeHero({
   reason: string | null
   /** A workout planned for today and not ridden yet: it takes the suggestion's place. */
   today?: ScheduledWorkout | null
-  /** The next A event, for a countdown. */
-  event?: { name?: string; days: number } | null
+  /** The races ahead on the calendar, nearest first. */
+  countdown?: Countdown | null
 }) {
   const [planOpen, setPlanOpen] = useState(false)
   const coach = useSettings((s) => s.coach)
@@ -96,12 +98,7 @@ export function HomeHero({
           )}
         </div>
         {today ? <p className="mt-2 max-w-md text-xs text-ink-faint">On your plan for today.</p> : suggested && reason && <p className="mt-2 max-w-md text-xs text-ink-faint">{reason}</p>}
-        {event && (
-          <p className="mt-3 text-sm" data-testid="hero-event">
-            <span className="eyebrow text-ink-faint">Countdown</span>{' '}
-            <span className="font-semibold">{event.name ?? 'Your event'}</span> {event.days === 0 ? 'is today' : `in ${event.days} day${event.days === 1 ? '' : 's'}`}
-          </p>
-        )}
+        {countdown && countdown.events.length > 0 && <RaceCountdown countdown={countdown} />}
         {today && planOpen && <PlannedWorkoutDialog entry={today} status="today" onClose={() => setPlanOpen(false)} />}
       </div>
       <div className="mx-auto flex w-full max-w-xl flex-col items-center">
@@ -124,6 +121,31 @@ export function HomeHero({
         )}
       </div>
     </section>
+  )
+}
+
+/** Every race ahead, nearest first, each with its priority (the A in the accent) and the days to go. */
+function RaceCountdown({ countdown }: { countdown: Countdown }) {
+  return (
+    <div className="mt-4 max-w-md text-sm" data-testid="hero-event">
+      <div className="eyebrow text-ink-faint">Countdown</div>
+      <ul className="mt-1.5 grid w-fit max-w-full grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-1">
+        {countdown.events.map((e) => (
+          <li key={e.id} className="contents" data-testid="hero-event-race">
+            <span className={cn('font-display font-bold', e.priority === 'A' ? 'text-accent' : 'text-ink-faint')} title={`${e.priority} event`}>
+              {e.priority}
+            </span>
+            <span className="truncate font-semibold">{e.name ?? 'Your event'}</span>
+            <span className="text-right font-display tabular-nums text-ink-dim">{daysToGo(e.days)}</span>
+          </li>
+        ))}
+      </ul>
+      {countdown.more > 0 && (
+        <Link to="/calendar" className="mt-1.5 inline-block text-xs text-accent underline" data-testid="hero-event-more">
+          {countdown.more} more on the calendar
+        </Link>
+      )}
+    </div>
   )
 }
 

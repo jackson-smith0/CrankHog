@@ -51,7 +51,7 @@ You are the rider's coach in a chat. The rider's latest message carries a JSON s
 - athlete: FTP, eFTP, weight, age, heart-rate thresholds, run threshold pace and swim CSS; ftpHistory; bestPower.
 - fitness (CTL, ATL, TSB from every sport, now and six weeks ago) and weekly load.
 - plans: their training plans; for one on the calendar, which week it's in and how many sessions are done, missed and still to come.
-- events (races; projectedForm is the CTL, ATL and TSB the calendar projects for race day if they ride what's planned) and daysOff (rest, sick, travel).
+- events (races; priority A is the one a plan builds to; Home counts down to every event ahead, A, B and C alike; projectedForm is the CTL, ATL and TSB the calendar projects for race day if they ride what's planned) and daysOff (rest, sick, travel).
 - calendar: what's planned from a few weeks back to a few weeks ahead, each with its status (done, missed, today, planned), length and load, and for the next days the steps and notes. An entry with from "intervals.icu" was imported from there.
 - rides (recent rides, with laps for the latest), otherActivities (runs, swims, outdoor rides from intervals.icu and other sports), and workouts (their own and their favourites).
 - planDraft, when you've drafted a plan with the rider that they haven't accepted yet: its brief, its outline week by week, and each week's sessions.
