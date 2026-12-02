@@ -18,6 +18,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
   {
+    version: '1.6.1',
+    title: 'The 3D view gives its memory back when a ride ends.',
+    points: [
+      'In 1.6.0, every ride in 3D, and every switch between the 3D and Map tabs, kept the old view in memory until you quit CrankHog. Now it is freed when the view closes, so long days of riding stay light.',
+    ],
+  },
+  {
     version: '1.6.0',
     title: 'Ride in 3D behind your own rider, hear your coach in a natural voice, and see your training levels.',
     points: [
