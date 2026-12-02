@@ -11,7 +11,7 @@ You bought the smart trainer. You bought the bike. You turned a corner of the ga
 
 CrankHog is free. No subscription, no "Premium" tier, no annual plan with the cancel button hidden four menus deep, and no "your trial has ended" email on the morning of your FTP test. ERG, workouts, FTP tests, routes, the builder, the charts, a training calendar, a plan for your race and a coach who will call you a statue mid-interval, then rewrite your week when you whine about it: all of it, for the grand total of nothing. The only thing it charges is your legs.
 
-It's a data-obsessed indoor cycling trainer for macOS, and [for your phone](#on-your-phone). It drives your smart trainer in ERG, level, slope or heart-rate mode, plays and builds structured workouts, runs an FTP test that actually saves your FTP, rides real routes, and records every second on your Mac as a FIT file. Around the riding, it keeps a training calendar with your runs, swims and squash games next to your rides, builds plans that count back from race day, and, with an AI provider you pick, gives you a coach who rearranges your week when life gets in the way. Your rides stay yours.
+It's a data-obsessed indoor cycling trainer for macOS, and [for your phone or any browser](#on-your-phone-or-in-a-browser). It drives your smart trainer in ERG, level, slope or heart-rate mode, plays and builds structured workouts, runs an FTP test that actually saves your FTP, rides real routes, and records every second on your Mac as a FIT file. Around the riding, it keeps a training calendar with your runs, swims and squash games next to your rides, builds plans that count back from race day, and, with an AI provider you pick, gives you a coach who rearranges your week when life gets in the way. Your rides stay yours.
 
 <p align="center"><img src="docs/screenshots/home.png" alt="Home: a velodrome seen from above with this week's rides lapping it, the Drill Sergeant shouting from the infield through a megaphone, a headline that reads your week, a suggested workout and a countdown to the next race" width="900"></p>
 
@@ -234,9 +234,16 @@ From 0.5.0, the Mac app updates itself. It checks GitHub's releases a little aft
 
 0.4.0 and earlier can't update themselves: download 0.5.0 from [crankhog.app](https://crankhog.app) once, and it takes over from there.
 
-### On your phone
+### On your phone or in a browser
 
 CrankHog also runs as an app on your phone, no app store involved: open **[raytfitzgerald.github.io/CrankHog](https://raytfitzgerald.github.io/CrankHog/)** and add it to your home screen. It gets its own icon, opens full screen and works with no signal, which is handy, because the pain cave never has Wi-Fi.
+
+**Which browsers can connect your trainer.** Bluetooth in a browser needs Web Bluetooth, which only Chromium browsers have:
+
+- **Yes:** Chrome, Edge or Opera on a Mac, Windows, Linux or ChromeOS computer, and Chrome on Android.
+- **No:** Safari (on a Mac, iPhone or iPad), Firefox, and every iPhone and iPad browser. Everything else works in them; to ride with the trainer, switch to one of the browsers above or the Mac app.
+
+**On a computer.** Open the link in Chrome or Edge, open **Devices** and pick the trainer and the strap from the list the browser shows. A browser can't reconnect on its own, so pick them again each time you open it.
 
 **Android (Chrome).** This is the full experience, trainer included.
 
@@ -250,7 +257,7 @@ CrankHog also runs as an app on your phone, no app store involved: open **[raytf
 2. Tap **Share** (the square with the arrow), then **Add to Home Screen → Add**.
 3. Open CrankHog from your home screen.
 
-Apple doesn't let any iPhone browser use Bluetooth devices, so the iPhone app can't control your trainer or read your strap. Everything else works: the workout library, the builder, history, fitness and the coaches. To ride with the trainer, use the Mac app or an Android phone. To see how a ride looks, open the Devices page and tap *look around with simulated devices*.
+Apple doesn't let any iPhone browser use Bluetooth devices, so the iPhone app can't control your trainer or read your strap. Everything else works: the workout library, the builder, history, fitness and the coaches. To ride with the trainer, use the Mac app, Chrome or Edge on a computer, or an Android phone. To see how a ride looks, open the Devices page and tap *look around with simulated devices*.
 
 **Good to know**
 
