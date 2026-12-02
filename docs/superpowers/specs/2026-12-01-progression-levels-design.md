@@ -1,12 +1,14 @@
-# Progression levels and power skills: design and plan
+# Training levels and power skills: design and plan
+
+Riders see the levels as **training levels**. The code keeps the name it was built under: `core/progression/`, `rideScores`, `progressionData`.
 
 ## After merging 1.5.0
 - Ray's 1.5.0 took Dexie v7 for cloud sync's `syncState`, so `rideScores` is v8 (`db/db-v8.test.ts`).
 - `rideScores` is in `LOCAL_ONLY_TABLES` (`cloud/data-sync.ts`): every device rebuilds it, so it never syncs.
-- A ride that sync brings before its streams stays unscored until they arrive; the scoring hook also watches the stream count.
+- A ride that sync brings before its streams waits while the first sync pass of the session is still to finish (signed in, no pass finished or failed). After that, a ride with power and no streams gets a row with no score, marked `noStreams`, and is scored again if its streams turn up. The scoring hook watches the stream count and each finished pass.
 
 ## Context
-The rider wants TrainerRoad-style progression levels and a Strava-style power skills chart. The idea is to see, zone by zone, how much harder work they can now handle, and what kind of rider they are.
+The rider wants levels per training zone and a power skills chart. The idea is to see, zone by zone, how much harder work they can now handle, and what kind of rider they are. The idea was inspired by TrainerRoad's progression levels and Strava's power skills chart; neither publishes its formulas, so everything below is CrankHog's own, and so are the names riders see.
 
 Requirements:
 - Each ride is scored for the time spent in each power band.
@@ -20,11 +22,7 @@ Decisions made with the user:
 - Every real ride with power counts: workouts, free rides, routes and FIT imports. Simulated rides are excluded.
 - Levels decay after 14 days without a ride that keeps them up.
 
-What the research found:
-- TrainerRoad publishes the concept but not the formulas: workout levels come from an ML model, and decay rates and increments are undocumented.
-- Strava's ring scale is not documented either.
-
-So every formula below is CrankHog's own design, built on facts the code already has:
+Every formula below is built on facts the code already has:
 - Each `RideSummary` carries its FTP snapshot, `powerZonesS` and `mmp`.
 - The `mmp` already includes all 12 radar durations.
 - 1 Hz streams are in `rideStreams`.
@@ -98,19 +96,19 @@ Expected results, worked out by hand; the calibration test confirms them:
 - Reuses `compileWorkout` and the 1 Hz bin loop from `workoutStats` (`core/workout/stats.ts:59`).
 - Free-ride seconds become null.
 - Max-effort steps use a scoring-only table by length: ≤20 s → 2.0, ≤60 s → 1.6, ≤300 s → 1.2, ≤480 s → 1.11, ≤1200 s → 1.053, longer → 1.0. The existing 1.5 constant stays for TSS.
-- Primary category: the hardest category whose level is at least (top level − 1) and above 0.25. Otherwise the workout is "Recovery".
+- Primary category: the hardest category whose level is at least (top level − 1) and above 0.25. Otherwise the workout is "Easy".
 
 ### `difficulty.ts`: label from the workout's primary level minus the rider's level (PL) in that category
 
 | Gap | Label |
 |---|---|
-| ≤ 0 | Achievable |
-| ≤ 1 | Productive |
-| ≤ 2 | Stretch |
-| ≤ 3 | Breakthrough |
-| more than 3 | Not recommended |
+| ≤ 0 | Doable |
+| ≤ 1 | Just right |
+| ≤ 2 | Hard |
+| ≤ 3 | Very hard |
+| more than 3 | Too hard for now |
 
-A workout with no primary category is labelled "Recovery".
+A workout with no primary category is labelled "Easy". The code's keys (`achievable`, `productive`…) are internal; only the labels are shown.
 
 ### `progression.ts`: replays history to compute levels
 **`scoringFtp(ride, ftpHistory)`:**
@@ -124,9 +122,12 @@ A workout with no primary category is labelled "Recovery".
   - q = 0.5 if RPE ≥ 9 or `feel` ≤ 2, otherwise 1. RPE is entered later on ride detail, and the replay picks it up.
 - **Missed workout:** −0.2 on the workout's primary category when its planned level was ≥ PL but the ride scored more than 1 below plan. The floor is 1. The UI says that riding at reduced intensity counts as missing.
 - **FTP tests** (`kind === 'ftp-test'`) keep levels from decaying but never raise them.
-- **FTP rise:** PL' = 1 + (PL−1)·(F_ref/F_new)^p, where F_ref is the highest FTP seen so far.
+- **FTP changes:** each level keeps the FTP it was earned at, F_earned (the scoring FTP of the ride that last moved it, or the FTP on the day it last slipped). It reads at any FTP F as PL' = 1 + (PL−1)·(F_earned/F)^p, clamped to 1–10.
+  - So every FTP change rescales every level: a rise lowers it, a drop raises it. Going 275 → 240 → 260 W reads levels earned at 240 W lower at 260 W, and a typo that is corrected undoes itself.
+  - Rescaling on read, not by rewriting the level, means a drop that pushes a level past 10 loses nothing when FTP comes back.
+  - A ride's own levels are compared with yours at the FTP it was scored at.
   - p: endurance 1, tempo 3, sweet spot 4, threshold 4, VO2 3, anaerobic 2, sprint 1.
-  - Entries on the same day collapse to the last one. An FTP drop changes nothing.
+  - Entries on the same day collapse to the last one.
 - **Decay:** a ride scoring at least PL − 0.5 resets a 14-day grace period. After that, levels fall each day, with a floor of 1:
   - endurance .03, tempo .04, sweet spot .05, threshold .05, VO2 .07, anaerobic .07, sprint .05.
 - Uses `dateKey`/`addDays` from `core/workout/schedule.ts`.
@@ -137,6 +138,8 @@ A workout with no primary category is labelled "Recovery".
   - attack: 2, 3, 5, 10 min;
   - climb: 15, 20, 30, 45, 60 min.
 - **W/kg per ride:** each ride's `mmp` divided by that ride's weight snapshot. Best of the last 8 weeks against all time.
+  - `skillsWeightKg` mirrors `scoringFtp`: the snapshot counts once the rider had set a weight; otherwise the first weight they set stands in if it came within 90 days; otherwise the ride is left out, because its snapshot is only the 75 kg default. The card asks for a weight until one is set.
+  - `updateProfile` no longer writes the 75 kg default into a new profile row, so choosing standards (or any other field) before a weight doesn't make one up. Rows older versions wrote that way still read as a set weight.
 - **Tier:** 1–8, from the Allen & Coggan power-profile table (8 categories, untrained to world class; anchors at 5 s, 1 min, 5 min and FT ≈ 60 min). Each duration is interpolated on a log-duration scale, by sex.
 - **Skill score:** the mean tier of its durations.
 - **The table must come from a published copy:** *Training and Racing with a Power Meter*, with edition and page cited in a comment. Never from memory. If no verifiable copy can be found, stop and ask.
@@ -147,7 +150,7 @@ A plain-language paragraph, following the pattern of `core/metrics/fitness-overv
 - the strongest and weakest category;
 - what is about to start decaying;
 - rider type from the shape of the skills radar (sprinter, puncheur, climber, all-rounder);
-- for each category, built-in workouts in its Productive range.
+- for each category, built-in workouts that are just right (up to a level above yours).
 
 ### `calibration.test.ts`
 - Scores every `BUILTIN_WORKOUTS` entry plus synthetic workouts (3×20, 60 min at threshold, 5 h endurance).
@@ -157,12 +160,12 @@ A plain-language paragraph, following the pattern of `core/metrics/fitness-overv
 
 ### Other core edits
 - `core/progression/ride-score.ts`: the cached row (`scoreRide`, `plannedLevels`, `isStale`). `finalizeRide` is unchanged (see below).
-- `core/ai/athlete-context.ts`: an optional `progression` and `powerSkills` input, and a small key in `shape()` that fits every DETAIL tier. `sex` never goes to the coach.
+- `core/ai/athlete-context.ts`: an optional `progression` input, sent as a small `trainingLevels` key in `shape()` that fits every DETAIL tier: the levels and what is slipping. Power skills tiers and the rider type are never sent: they come from the women's or men's table, and with the W/kg and best power the coach already gets they would show which one the rider chose. The same context reaches Claude over MCP.
 
 ## Persistence (renderer, Dexie)
 **`db/db.ts`:**
 - `ProfileEntry.sex?: 'female' | 'male'`. It is not indexed, so no schema change is needed.
-- `this.version(7).stores({ rideScores: 'rideId' })` with rows `{ rideId, version, ftpW, score | null, planned: Levels | null }`.
+- `this.version(8).stores({ rideScores: 'rideId' })` with rows `{ rideId, version, ftpW, score | null, planned: Levels | null, noStreams? }` (v7 is cloud sync's `syncState`).
 - It is a derived cache: no persisted key is renamed and no ride row is rewritten. Progression state itself is never stored; it is replayed live, like PMC and achievements.
 
 **Scoring new rides (as built):**
@@ -174,9 +177,11 @@ A plain-language paragraph, following the pattern of `core/metrics/fitness-overv
 - One shared promise.
 - It picks rows that are missing, have an old version or were scored at a different FTP.
 - Rides with no power get `score: null` without reading their streams.
+- Rides with power and no streams get `score: null` and `noStreams: true`, unless cloud sync still has a pass to finish (then they wait). A `noStreams` row is scored again once streams for the ride exist.
+- `progressionData` gives every ride with power a status (counted, no FTP, waiting, waiting for its streams, no streams, no power readings), so the card and the ride page say why a ride isn't counted.
 - It works in chunks of 10 (one `bulkPut`, then `setTimeout(0)` to yield).
 - It never runs during a ride.
-- It reports progress: "Scoring past rides: n of N".
+- It reports progress: "Scoring past rides: n of N". A trigger with nothing to score reports nothing.
 
 **Also in `db/progression.ts`:**
 - `progressionState(now)`: `realRides(0)` + score rows + `ftpHistory()` → replay.
@@ -188,8 +193,8 @@ A plain-language paragraph, following the pattern of `core/metrics/fitness-overv
 - `restoreBackup` clears `rideScores` (`db/backup.ts:166`).
 - `createBackup` leaves it out, because it lists tables one by one. `BACKUP_VERSION` is unchanged.
 
-**New `db/db-v7.test.ts`** (now `db-v8.test.ts`), following the `db-v6.test.ts` pattern:
-- the upgrade from v6;
+**New `db/db-v8.test.ts`**, following the `db-v6.test.ts` pattern:
+- the upgrade from 1.5.0's v7;
 - the backup leaves the table out;
 - restore clears it;
 - deleting a ride deletes its row;
@@ -210,14 +215,14 @@ No IPC is needed, so `dev:web` and the iPhone build work unchanged.
   - The radar.
   - A tier for each skill ("Climb: Good").
   - A table of the 12 durations: W, W/kg, tier, 8 weeks against all time, and the date of each best.
-  - If `sex` is unset, an inline Women / Men choice that writes it through `updateProfile`.
+  - If `sex` is unset, an inline Women's / Men's / Not set choice that writes it through `updateProfile`.
 - **`LevelBars.tsx`:** compact bars shared with Home.
 - **New `charts/SkillsRadar.tsx`:** hand-rolled SVG with a viewBox.
   - 8 rings drawn with `--color-line`.
   - Three skill arcs.
   - The 8-week polygon filled and the all-time polygon outlined, using the categorical `SLOT` colours from `FitnessPage.tsx:16`.
   - Text tokens for labels.
-  - Our own look, not Strava's.
+  - Our own look.
 - The PageHeader subtitle also mentions levels.
 
 **Home (`features/home/HomePage.tsx`):** a two-card row after "Your numbers": mini level bars and a mini radar, both linking to `/fitness`. Hidden until at least one ride has been scored (App Store demo mode has none).
@@ -228,11 +233,11 @@ No IPC is needed, so `dev:web` and the iPhone build work unchanged.
 
 **Workouts:**
 - `workouts/library.ts` `describeWorkout` adds `levels` to `LibraryEntry`; it is already memoised per workout and FTP.
-- `workouts/WorkoutCard.tsx` shows the chip "Threshold 5.2 · Productive" next to the tags. Not on FTP tests.
+- `workouts/WorkoutCard.tsx` shows the chip "Threshold 5.2 · Just right" next to the tags. Not on FTP tests.
 - `WorkoutDetailDialog.tsx` shows all 7 levels.
 - `WorkoutsPage.tsx` passes the current levels down.
 
-**Settings:** `features/settings/AthleteSection.tsx`, "Body & heart" section, gets a "Power profile" field: Women / Men.
+**Settings:** `features/settings/AthleteSection.tsx`, "Body & heart" section, gets a "Power standards" field: Women's, Men's or Not set. The weight field shows empty until a weight is set.
 
 **Coach:** `ai/client.ts` `coachContext` passes the progression state in.
 
@@ -245,7 +250,7 @@ No IPC is needed, so `dev:web` and the iPhone build work unchanged.
 4. `scoringFtp` and the replay.
 5. Standards table with its citation, power skills, and the overview.
 6. (Dropped: `finalizeRide` stays as it was; the backfill scores new rides.)
-7. Dexie v7, `sex`, saving scores at save/import/recovery, delete and restore, and the v7 test.
+7. Dexie v8 (v7 is cloud sync's), `sex`, delete and restore, and the v8 test.
 8. Backfill and read helpers.
 9. Fitness cards and the radar.
 10. Workout chip and detail dialog.
@@ -257,7 +262,7 @@ No IPC is needed, so `dev:web` and the iPhone build work unchanged.
 Then push and open a draft PR.
 
 ## Verification
-- **`npm run check`:** tsc, eslint import boundaries and vitest, including the calibration test, the replay, power skills, standards monotonicity and the v7 migration.
+- **`npm run check`:** tsc, eslint import boundaries and vitest, including the calibration test, the replay, power skills, standards monotonicity and the v8 migration.
 - **New `tests/e2e/fitness.spec.ts`:**
   - Seed `freegaz` IndexedDB the way `history.spec.ts` does: an FTP entry and one ride with streams of 2×20 at 97.5 % of 250 W.
   - Open Fitness: threshold is above 1 and a contributions row appears.
