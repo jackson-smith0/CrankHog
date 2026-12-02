@@ -70,6 +70,14 @@ describe('speed and weight units', () => {
     expect(AppSettingsSchema.parse({ ...current, ...patch }).speedUnit).toBe('mph')
   })
 
+  it('a coach saved before it could ride alongside keeps racing at the target; a new install rides alongside', () => {
+    expect(AppSettingsSchema.parse(migrateStoredSettings({ units: 'metric', coach: { personaId: 'zen' } })).coach).toMatchObject({ personaId: 'zen', onRoad: 'target' })
+    // a choice made since is kept, and a file with no coach in it at all gets the default
+    expect(AppSettingsSchema.parse(migrateStoredSettings({ coach: { onRoad: 'average' } })).coach.onRoad).toBe('average')
+    expect(AppSettingsSchema.parse(migrateStoredSettings({ units: 'metric' })).coach.onRoad).toBe('alongside')
+    expect(AppSettingsSchema.parse({}).coach.onRoad).toBe('alongside')
+  })
+
   it('leaves non-objects for the schema to reject', () => {
     expect(migrateStoredSettings(null)).toBeNull()
     expect(migrateStoredSettings([1])).toEqual([1])

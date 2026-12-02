@@ -17,6 +17,8 @@ export interface PlanInput {
   power: number | null
   cadence: number | null
   hr: number | null
+  /** The speed reading (a wheel sensor or the trainer), m/s; null without one. */
+  speed?: number | null
   /** The rider's ERG intensity in % (100 = as written). */
   intensityPct?: number
 }

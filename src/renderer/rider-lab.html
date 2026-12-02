@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Rider lab</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #9cc7ec;
+        font: 12px system-ui;
+      }
+      #panel {
+        position: fixed;
+        top: 8px;
+        left: 8px;
+        background: #fffd;
+        padding: 6px 8px;
+        border-radius: 6px;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- dev only: not in any build (the builds list their pages). Tunes the rider's motion away from the map. -->
+    <div id="panel"></div>
+    <script type="module" src="/src/features/journeys/rider/lab.ts"></script>
+  </body>
+</html>

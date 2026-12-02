@@ -77,7 +77,7 @@ export function RideAlong({ switcher = null }: { switcher?: ReactNode }) {
         size="iconSm"
         variant="ghost"
         onClick={() => setMode(mode === 'open' ? 'minimized' : 'open')}
-        aria-label={mode === 'open' ? 'Minimize ride-along' : 'Show ride-along'}
+        aria-label={mode === 'open' ? 'Minimize the 2D ride-along' : 'Show the 2D ride-along'}
         aria-expanded={mode === 'open'}
         data-testid="ride-along-toggle"
       >
@@ -87,10 +87,10 @@ export function RideAlong({ switcher = null }: { switcher?: ReactNode }) {
   )
 
   return (
-    <section className="rounded-2xl border border-line bg-panel" aria-label="Ride-along" data-testid="ride-along" data-mode={mode} data-snap>
+    <section className="rounded-2xl border border-line bg-panel" aria-label="2D ride-along" data-testid="ride-along" data-mode={mode} data-snap>
       <div className="flex items-center justify-between gap-3 px-4 pt-2">
         <div className="flex min-w-0 items-center gap-2">
-          {switcher ? <div data-snap-hide>{switcher}</div> : <span className="eyebrow text-ink-faint">Ride-along</span>}
+          {switcher ? <div data-snap-hide>{switcher}</div> : <span className="eyebrow text-ink-faint">2D ride-along</span>}
           <GapReadout name={meta.name} ftpW={ftpW} />
         </div>
         {controls}
@@ -135,6 +135,9 @@ export function RideAlongClock() {
  */
 const race = { state: RIDE_ALONG_START, rideId: null as string | null, last: 0 }
 
+/** The coach's lead on the ride-along road, m (negative: behind), for the 3D view to put them on the map. */
+export const rideAlongGapM = (): number => (race.rideId === rideStore.getState().rideId ? race.state.gapM : 0)
+
 function advance(now: number, ftpW: number): void {
   const ride = rideStore.getState()
   if (ride.rideId !== race.rideId) {
@@ -148,7 +151,18 @@ function advance(now: number, ftpW: number): void {
   const paused = ride.snapshot?.state === 'paused' || ride.snapshot?.state === 'waiting'
   // nobody is riding: hold still rather than let the coach ride off
   if (paused || (!ride.active && !(f.power3s ?? f.power))) return
-  race.state = stepRideAlong(race.state, dt, { watts: f.power3s ?? f.power, kmh: riderSpeedKmh(ride.plan, f.speedKmh) }, coachPaceW(f.trainer.targetW, ftpW))
+  const rider = { watts: f.power3s ?? f.power, kmh: riderSpeedKmh(ride.plan, f.speedKmh) }
+  // where the rider wants the coach (Settings → Coach): at a pace of their own, or beside them
+  const mode = settingsStore.getState().coach.onRoad
+  const coachW = mode === 'target' ? coachPaceW(f.trainer.targetW, ftpW) : mode === 'average' ? (ride.metrics?.avgPower ?? null) : null
+  if (coachW !== null && coachW > 0) {
+    race.state = stepRideAlong(race.state, dt, rider, coachW)
+    return
+  }
+  // beside the rider: matching their speed, and any gap left from another pace closing over a few seconds
+  const next = stepRideAlong(race.state, dt, rider, rider.watts ?? 0)
+  const gapM = Math.abs(next.gapM) < 0.05 ? 0 : next.gapM * Math.exp(-dt / 2)
+  race.state = { ...next, gapM }
 }
 
 function Scene({ personaId, name, coachOn, muted, ftpW }: { personaId: string; name: string; coachOn: boolean; muted: boolean; ftpW: number }) {

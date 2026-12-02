@@ -17,6 +17,8 @@ export interface RideJourney {
   course: JourneyCourse
   /** The saved journey this ride moves (null for a drop). */
   journey: Journey | null
+  /** Journeys off: dropped somewhere at random just for the view, and nothing kept (see prepareRideJourney). */
+  scenery?: boolean
 }
 
 /** What the saved-ride card shows about the journey. */
@@ -71,15 +73,20 @@ async function resolve(choice: JourneyChoice): Promise<{ course: JourneyCourse; 
   }
 }
 
-/** The journey for a ride about to start, or null (journeys off, a route ride, or "no journey"). */
+/**
+ * The journey for a ride about to start, or null (a route ride, or "no journey"). With Journeys off a ride still goes
+ * somewhere at random, for the view: nothing of it is kept (no journey moved, no position in the ride's file, no
+ * journey text on Strava).
+ */
 export async function prepareRideJourney(o: { plan?: RidePlan; athlete: AthleteSnapshot }): Promise<RideJourney | null> {
   const prefs = settingsStore.getState().journeys
-  const choice = journeyChoiceStore.getState().choice
+  const choice = journeyChoiceStore.getState().choice ?? defaultChoice(prefs)
   journeyChoiceStore.setState({ choice: null })
   // a route ride already has its road
-  if (!prefs.enabled || o.plan?.kind === 'route') return null
+  if (o.plan?.kind === 'route' || choice.kind === 'none') return null
+  const scenery = !prefs.enabled
   try {
-    const r = await resolve(choice ?? defaultChoice(prefs))
+    const r = await resolve(scenery ? { kind: 'drop', courseId: null } : choice)
     if (!r) return null
     const t = settingsStore.getState().trainer
     const layer = new JourneyLayer({
@@ -88,9 +95,10 @@ export async function prepareRideJourney(o: { plan?: RidePlan; athlete: AthleteS
       startM: r.startM,
       terrain: prefs.terrain,
       rider: { riderKg: o.athlete.weightKg, bikeKg: t.bikeKg, cda: t.cda, crr: t.crr },
-      gps: prefs.gps,
+      gps: prefs.gps && !scenery,
+      scenery,
     })
-    return { layer, course: r.course, journey: r.journey }
+    return { layer, course: r.course, journey: r.journey, scenery }
   } catch {
     // a journey is a nice extra: never let it stop a ride from starting
     return null
@@ -101,7 +109,8 @@ export async function prepareRideJourney(o: { plan?: RidePlan; athlete: AthleteS
 export async function finishRideJourney(rj: RideJourney, ride: { rideId: string; endedAt: number; simulated: boolean }): Promise<{ title: string; description: string; saved: SavedJourney } | null> {
   const fromM = rj.layer.opts.startM
   const rodeM = rj.layer.riddenM
-  if (rodeM < MIN_RIDE_M) return null
+  // just for the view: nothing to say about it, and nothing to save
+  if (rj.scenery || rodeM < MIN_RIDE_M) return null
   const toM = Math.min(rj.course.lengthM, fromM + rodeM)
   const day = rj.journey ? nextDay(rj.journey) : null
   const passed = rj.layer.passedThisRide

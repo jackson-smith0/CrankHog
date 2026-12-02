@@ -10,13 +10,13 @@ import { patchSettings, settingsStore, toggleSpeedUnit, useSettings } from '../s
 import { Button } from '../ui/Button'
 import { MetricTile } from '../ui/MetricTile'
 import { cn } from '../ui/cn'
-import { DEFAULT_LAYOUT, PRESETS, WIDGETS, WIDGET_BY_ID, type HudView, type WidgetDef, type WidgetGroup } from './catalog'
+import { DEFAULT_LAYOUT, PRESETS, WIDGET_GROUPS, WIDGETS, WIDGET_BY_ID, type HudView, type WidgetDef } from './catalog'
 import { useWidget } from './useHud'
 
 const SPEED_FLIP = { label: 'Switch speed units', onClick: () => void toggleSpeedUnit() }
 
 const FALLBACK: AthleteSnapshot = { ftpW: DEFAULT_FTP_W, weightKg: DEFAULT_WEIGHT_KG }
-const GROUPS: WidgetGroup[] = ['Power', 'Heart rate', 'Cadence', 'Time', 'Speed & distance', 'Energy', 'Trainer', 'Body']
+const GROUPS = WIDGET_GROUPS
 
 /** A configurable grid of metric tiles. Layouts are saved per ride view. */
 export function HudGrid({ view }: { view: HudView }) {

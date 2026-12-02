@@ -582,6 +582,11 @@ export interface EventMap {
   'ble.chosen': { requestId: string; chooserId: string; name: string }
   /** The system is about to sleep / just woke: pause the ride. */
   'power.suspend': { suspended: boolean }
+  /**
+   * The main window was minimized or hidden (false), or is back (true). The page can't tell for itself: with background
+   * throttling off (so a ride keeps ticking) it always counts as visible. The 3D view stops drawing meanwhile.
+   */
+  'window.shown': { shown: boolean }
   'uploads.changed': OutboxItemDto
   /** The Google sign-in or calendar sync changed. */
   'google.calendar.changed': GoogleStatus

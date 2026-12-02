@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { RouterProvider } from '@tanstack/react-router'
 import { ensureBridge } from './platform/bridge'
+import { startWindowShown } from './stores/window-shown'
 import { router } from './app/router'
 import { startTheme } from './app/theme'
 import { initRuntime, startAutoConnect } from './runtime/composition'
@@ -21,6 +22,8 @@ import { isNative } from './platform/native'
 import './styles.css'
 
 const bridge = ensureBridge()
+// before the first await: main says whether the window can be seen once the page loads, and on every change
+startWindowShown()
 const info = await bridge.invoke('app.info', {})
 await loadSettings()
 await loadCustomCoaches()

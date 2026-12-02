@@ -4,7 +4,7 @@
 import type { LiveFrame } from '@shared/live'
 import type { AthleteSnapshot } from '@core/ride/types'
 import { COGGAN_POWER, FRIEL_HR_LTHR } from '@core/metrics/zones'
-import { distanceUnit, formatLongDistanceFixed, formatSpeedKmh, formatTempC, speedUnit, tempUnit, type SpeedUnitSetting, type UnitSystem } from '@core/units'
+import { displayElevation, distanceUnit, elevationUnit, formatLongDistanceFixed, formatSpeedKmh, formatTempC, speedUnit, tempUnit, type SpeedUnitSetting, type UnitSystem } from '@core/units'
 import { riderSpeedKmh, type rideStore } from '../stores/ride'
 import { formatDuration } from '../ui/format'
 
@@ -38,6 +38,33 @@ const HR = 'var(--color-hr)'
 const CAD = 'var(--color-cadence)'
 const SPEED = 'var(--color-speed)'
 const WBAL = 'var(--color-wbal)'
+
+/** Running climbing totals along a journey's road, kept per road so a widget reading 4 times a second doesn't add it up again. */
+const gainCache = new WeakMap<readonly { distM: number; ele: number }[], Float64Array>()
+/** How far up this ride has gone along the journey's road, m (null off a journey). */
+function climbedM(s: HudState): number | null {
+  const course = s.ride.journeyCourse
+  const tick = s.ride.plan?.journey
+  if (!course || !tick) return null
+  const prof = course.route.profile
+  let gain = gainCache.get(prof)
+  if (!gain) {
+    gain = new Float64Array(prof.length)
+    for (let i = 1; i < prof.length; i++) gain[i] = gain[i - 1]! + Math.max(0, prof[i]!.ele - prof[i - 1]!.ele)
+    gainCache.set(prof, gain)
+  }
+  const at = (m: number) => {
+    let lo = 0
+    let hi = prof.length - 1
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1
+      if (prof[mid]!.distM <= m) lo = mid
+      else hi = mid - 1
+    }
+    return gain[lo] ?? 0
+  }
+  return Math.max(0, at(tick.progressM) - at(tick.startM))
+}
 
 const pctOf = (v: number | null, ref: number | undefined | null) => (v === null || !ref ? null : Math.round((v / ref) * 100))
 const zoneName = (frac: number | null, scheme: typeof COGGAN_POWER) => {
@@ -112,6 +139,14 @@ export const WIDGETS: readonly WidgetDef[] = [
     const g = s.ride.plan?.grade ?? s.frame.trainer.rawGradePct
     return g === null || g === undefined ? null : g.toFixed(1)
   } },
+  { id: 'climbed', label: 'Climbed', group: 'Speed & distance', unit: (s) => elevationUnit(s.units), read: (s) => {
+    const m = climbedM(s)
+    return m === null ? null : Math.round(displayElevation(m, s.units))
+  } },
+  { id: 'altitude', label: 'Altitude', group: 'Speed & distance', unit: (s) => elevationUnit(s.units), read: (s) => {
+    const m = s.ride.plan?.journey?.ele ?? s.ride.plan?.altitude ?? null
+    return m === null ? null : Math.round(displayElevation(m, s.units))
+  } },
   // ---- energy
   { id: 'kj', label: 'Work', group: 'Energy', unit: 'kJ', read: (s) => s.ride.snapshot?.kj ?? null },
   { id: 'kcal', label: 'Calories', group: 'Energy', unit: 'kcal', read: (s) => kcal(s.ride.snapshot?.kj), sub: () => 'Estimate (≈ kJ)' },
@@ -131,6 +166,14 @@ export const WIDGETS: readonly WidgetDef[] = [
 ]
 
 export const WIDGET_BY_ID: ReadonlyMap<string, WidgetDef> = new Map(WIDGETS.map((w) => [w.id, w]))
+
+/** The groups, in the order pickers list them. */
+export const WIDGET_GROUPS: readonly WidgetGroup[] = ['Power', 'Heart rate', 'Cadence', 'Time', 'Speed & distance', 'Energy', 'Trainer', 'Body']
+
+/** The full-window view's cockpit when the rider hasn't chosen: the road's numbers left of power, the body's right. */
+export const COCKPIT_DEFAULT = { left: ['speed', 'distance', 'climbed'], right: ['cadence', 'hr', 'grade'] } as const
+/** What the cockpit's middle can hold: power, in its forms. */
+export const COCKPIT_CENTRES = ['power3s', 'power', 'power10s', 'power30s', 'wkg', 'pctFtp'] as const
 
 export type HudView = 'free' | 'workout' | 'route'
 

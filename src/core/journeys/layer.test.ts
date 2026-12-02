@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_BIKE, steadySpeedForPower } from '../physics/bike'
 import { IDLE_TICK, type PlanInput, type PlanTick } from '../ride/plan'
-import { courseFromData, type JourneyData } from './course'
+import { bridgeAt, courseFromData, type JourneyData } from './course'
 import { encodePolyline } from './polyline'
+import { FlatRoadLayer } from '../ride/flat-road'
 import { JourneyLayer, foldPosition, type JourneyLayerOptions } from './layer'
 
 /** 20 km due north from the Eiffel Tower: flat for 10 km, then a steady 5 % climb. */
@@ -31,6 +32,69 @@ describe('JourneyLayer', () => {
     expect(course.lengthM).toBeGreaterThan(19_900)
     expect(course.lengthM).toBeLessThan(20_100)
     expect(course.milestones.map((m) => m.name)).toEqual(['Village', 'Halfway', 'Hilltop'])
+  })
+
+  it('keeps the bridges in order along the course, and finds the one under a spot', () => {
+    const withBridges = courseFromData({ ...data(), bridges: [{ m: [12_000, 12_400], name: 'High Bridge', structure: 'arch' }, { m: [2_000, 2_060] }] })
+    expect(withBridges.bridges.map((b) => Math.round(b.fromM / 10) * 10)).toEqual([2_000, 12_000])
+    expect(bridgeAt(withBridges.bridges, 12_200)?.name).toBe('High Bridge')
+    expect(bridgeAt(withBridges.bridges, 2_030)?.name).toBeUndefined()
+    expect(bridgeAt(withBridges.bridges, 2_030)).not.toBeNull()
+    expect(bridgeAt(withBridges.bridges, 5_000)).toBeNull()
+    expect(course.bridges).toEqual([])
+  })
+
+  it('just for the view, moves along the road but writes nothing of where into the ride', () => {
+    const last = ride(plan({ scenery: true, gps: true, startM: 15_000 }), 0, 60, 200).at(-1)!
+    expect(last.journey!.positionM).toBeGreaterThan(15_100)
+    expect(last.journey!.gradePct).toBeGreaterThan(4)
+    expect(last.lat).toBeUndefined()
+    expect(last.lon).toBeUndefined()
+    expect(last.altitude).toBeUndefined()
+    expect(last.grade).toBeUndefined()
+  })
+
+  it('just for the view, records exactly what a flat road with no journey would, even up a climb', () => {
+    const scenery = plan({ scenery: true, startM: 12_000, rider: { riderKg: 60 } })
+    const flat = new FlatRoadLayer({ riderKg: 60 })
+    // riding, coasting, a dropout, riding again: power until each moving second
+    const phases: [number, number | null][] = [[120, 250], [150, 0], [160, null], [200, 180]]
+    for (let k = 1; k <= 200 * 4; k++) {
+      const power = phases.find(([until]) => k / 4 <= until)![1]
+      const got = scenery.tick(input(k / 4, power), IDLE_TICK)
+      const want = flat.tick(input(k / 4, power), IDLE_TICK)
+      expect(got.speed).toBe(want.speed)
+      expect(got.freewheels).toBe(want.freewheels)
+      expect(got.desired).toBe(want.desired)
+    }
+    const last = scenery.tick(input(200.25, 180), IDLE_TICK)
+    expect(last.journey!.gradePct).toBeGreaterThan(3)
+    expect(last.speed).toBeCloseTo(steadySpeedForPower(180, 0, { ...DEFAULT_BIKE, riderKg: 60 }), 0)
+    // the dot follows the distance that speed makes
+    expect(last.journey!.rideM).toBeGreaterThan(1000)
+  })
+
+  it('just for the view, a bike with only a speed sensor keeps its wheel speed and the dot follows it', () => {
+    const p = plan({ scenery: true })
+    let t = IDLE_TICK
+    for (let k = 1; k <= 240; k++) t = p.tick({ ...input(k / 4, null), cadence: null, speed: 8 }, IDLE_TICK)
+    expect('speed' in t).toBe(false)
+    expect(t.freewheels).toBeUndefined()
+    expect(t.journey!.speedMps).toBe(8)
+    expect(t.journey!.rideM).toBeCloseTo(480, 5)
+  })
+
+  it('on a journey, a bike with only a speed sensor rides at its wheel speed, and the ride keeps it', () => {
+    const p = plan({ startM: 12_000 })
+    let t = IDLE_TICK
+    for (let k = 1; k <= 240; k++) t = p.tick({ ...input(k / 4, null), cadence: null, speed: 8 }, IDLE_TICK)
+    // no virtual speed over the wheel's: the ride records the wheel
+    expect('speed' in t).toBe(false)
+    expect(t.journey!.speedMps).toBe(8)
+    expect(t.journey!.rideM).toBeCloseTo(480, 5)
+    // and the journey's road is still in the ride
+    expect(t.grade).toBeGreaterThan(3)
+    expect(t.lat).toBeGreaterThan(48.8584)
   })
 
   it('moves at the physics speed for the power on the flat, and writes it as the ride speed and GPS', () => {

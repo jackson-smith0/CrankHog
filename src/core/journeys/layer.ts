@@ -1,12 +1,19 @@
 // JourneyLayer: a free ride or workout, somewhere. The ride session applies
 // it on top of the ride's own plan, which keeps every say over the trainer
-// (so a workout is still a WorkoutPlan everywhere that matters), and it moves
-// a dot along the journey's road at the speed the rider's power would give them there (the
-// same physics as route rides). The dot's position goes into the FIT file as
-// GPS, and its speed into the ride's speed and distance, so the activity's
-// numbers match its map. No power is freewheeling (auto-pause waits until the
-// dot has nearly stopped), and a pause stands still.
+// (so a workout is still a WorkoutPlan everywhere that matters; a journey never
+// sets `desired`), and it moves a dot along the journey's road at the speed the
+// rider's power would give them there (the same physics as route rides). The
+// dot's position goes into the FIT file as GPS, and its speed into the ride's
+// speed and distance, so the activity's numbers match its map. Zero watts is
+// freewheeling (auto-pause waits until the dot has nearly stopped), and a pause
+// stands still. A bike with no power reading but a wheel speed (a classic
+// trainer's speed sensor) rides at its wheel speed, which the ride keeps.
+//
+// Scenery (Journeys off, a road just to look at) records exactly what a flat
+// road would (FlatRoadLayer: the same speed, wheel speed passed through, no
+// freewheeling past auto-pause), and the dot only follows that distance.
 import { DEFAULT_BIKE, stepSpeed, type BikeParams } from '../physics/bike'
+import { FlatRoadLayer } from '../ride/flat-road'
 import type { PlanInput, PlanTick } from '../ride/plan'
 import { sampleAt } from '../routes/lookup'
 import type { JourneyCourse } from './course'
@@ -30,6 +37,12 @@ export interface JourneyLayerOptions {
   rider: JourneyRider
   /** Write the position into the ride (and so its FIT file). */
   gps: boolean
+  /**
+   * Just for the view (Journeys off: the rider is dropped somewhere at random to look at). The ride is recorded as on
+   * a flat road with no journey (FlatRoadLayer), and nothing of where goes into it: no position, altitude or grade.
+   * The dot follows the ride's distance along the road.
+   */
+  scenery?: boolean
 }
 
 /** Moving time standing still this long (a pause) means the dot has stopped. */
@@ -61,6 +74,8 @@ export class JourneyLayer implements PlanLayer {
   private passed: number
   private readonly passedNames: string[] = []
   private readonly startedFinished: boolean
+  /** Scenery: what the ride records is a flat road's. */
+  private readonly flat: FlatRoadLayer | null
 
   constructor(readonly opts: JourneyLayerOptions) {
     const r = opts.rider
@@ -71,6 +86,7 @@ export class JourneyLayer implements PlanLayer {
       cda: positiveOr(r.cda, DEFAULT_BIKE.cda),
       crr: positiveOr(r.crr, DEFAULT_BIKE.crr),
     }
+    this.flat = opts.scenery ? new FlatRoadLayer(r) : null
     // milestones behind the start were celebrated on an earlier ride
     this.passed = opts.course.milestones.filter((m) => m.atM <= opts.startM).length
     this.startedFinished = opts.startM >= opts.course.lengthM
@@ -94,16 +110,28 @@ export class JourneyLayer implements PlanLayer {
     const { course, terrain } = this.opts
     const t = input.movingS
     const dt = Number.isFinite(t) ? Math.max(0, t - this.lastMovingS) : 0
+    const power = input.power !== null && Number.isFinite(input.power) ? Math.max(0, input.power) : null
+    const wheel = input.speed !== undefined && input.speed !== null && Number.isFinite(input.speed) ? Math.max(0, input.speed) : null
+    // scenery: the ride's record is a flat road's, worked out whatever the dot does
+    const flat = this.flat?.tick(input, base) ?? null
+    // a bike with no power reading but a wheel speed rides at that speed, which the ride keeps
+    const onWheel = !flat && power === null && wheel !== null
     if (dt > 0) {
       this.lastMovingS = t
-      const before = foldPosition(this.opts.startM + this.rideM, course.lengthM)
-      const grade = terrain === 'flat' ? 0 : sampleAt(course.route.profile, before.positionM).gradePct * (before.reversed ? -1 : 1)
       this.lastAdvanceAt = input.now
-      // no power (or no reading) is freewheeling: on the flat you roll to a stop, downhill you
-      // pick up speed, uphill you stop, just as on the road. stepSpeed is stable for any dt,
-      // but a long gap (a stall) shouldn't fling the rider forward
-      const power = input.power !== null && Number.isFinite(input.power) ? Math.max(0, input.power) : 0
-      this.speedMps = stepSpeed(this.speedMps, power, grade, Math.min(dt, 2), this.bike)
+      if (flat) {
+        // the speed the ride records (the flat road's, or the wheel's without power); none at all is standing still
+        this.speedMps = flat.speed ?? wheel ?? 0
+      } else if (onWheel) {
+        this.speedMps = wheel
+      } else {
+        const before = foldPosition(this.opts.startM + this.rideM, course.lengthM)
+        const grade = terrain === 'flat' ? 0 : sampleAt(course.route.profile, before.positionM).gradePct * (before.reversed ? -1 : 1)
+        // zero watts (or no reading at all) is freewheeling: on the flat you roll to a stop, downhill you
+        // pick up speed, uphill you stop, just as on the road. stepSpeed is stable for any dt,
+        // but a long gap (a stall) shouldn't fling the rider forward
+        this.speedMps = stepSpeed(this.speedMps, power ?? 0, grade, Math.min(dt, 2), this.bike)
+      }
       this.rideM += this.speedMps * dt
     } else if (input.now - this.lastAdvanceAt > STOPPED_AFTER_MS) {
       // moving time has stopped (paused): the dot is standing still
@@ -152,15 +180,19 @@ export class JourneyLayer implements PlanLayer {
       next: upcoming && !reversed ? { name: upcoming.name, kind: upcoming.kind, inM: Math.max(0, upcoming.atM - progressM) } : null,
     }
 
+    const cue = base.cue ?? (milestone ? milestoneCue(milestone) : null)
+    // just for the view: the ride is the flat road's, with nothing of where in it
+    if (flat) return { ...flat, cue, journey, milestone }
     return {
       ...base,
       // the virtual road sets speed and distance, so the activity's numbers match its map
-      speed: this.speedMps,
+      // (on a wheel speed, the ride keeps the wheel's own)
+      ...(onWheel ? {} : { speed: this.speedMps }),
       freewheels: true,
       ...(base.altitude === undefined || base.altitude === null ? { altitude: journey.ele } : {}),
       ...(base.grade === undefined || base.grade === null ? { grade: gradePct } : {}),
       ...(this.opts.gps ? { lat: here.lat, lon: here.lon } : {}),
-      cue: base.cue ?? (milestone ? milestoneCue(milestone) : null),
+      cue,
       journey,
       milestone,
     }

@@ -1,6 +1,6 @@
 import { Tabs } from 'radix-ui'
 import { useSearch } from '@tanstack/react-router'
-import { Bot, Cloud, Database, Gauge, HeartHandshake, Info, Link2, MapPinned, Megaphone, Smartphone, SlidersHorizontal, SunMoon, Users } from 'lucide-react'
+import { Bot, Cloud, Database, Gauge, HeartHandshake, Info, Link2, MapPinned, Maximize2, Megaphone, Smartphone, SlidersHorizontal, SunMoon, Users } from 'lucide-react'
 import { PageHeader } from '../../ui/PageHeader'
 import { AthleteSection } from './AthleteSection'
 import { TrainerSection } from './TrainerSection'
@@ -12,6 +12,7 @@ import { RemoteSection } from './RemoteSection'
 import { AboutSection } from './AboutSection'
 import { DataSection } from './DataSection'
 import { JourneysSection } from './JourneysSection'
+import { FullWindowSection } from './FullWindowSection'
 import { GroupRidesSection } from './GroupRidesSection'
 import { BetaBadge } from '../../ui/BetaBadge'
 import { AccountSection } from './AccountSection'
@@ -28,6 +29,7 @@ const ALL_TABS = [
   // only in builds that carry a cloud project
   { id: 'community', label: 'Community', icon: HeartHandshake, el: <CommunitySection /> },
   { id: 'journeys', label: 'Journeys', icon: MapPinned, el: <JourneysSection /> },
+  { id: 'full-window', label: 'Full-window view', icon: Maximize2, el: <FullWindowSection /> },
   // the connection lives in the Mac app's main process: no tab in the web app
   ...(__CRANKHOG_WEB__ ? [] : [{ id: 'group-rides', label: 'Ride with others', icon: Users, el: <GroupRidesSection />, beta: true } as const]),
   { id: 'ai', label: 'AI', icon: Bot, el: <AiSection /> },

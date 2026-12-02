@@ -30,6 +30,20 @@ export interface JourneyData extends JourneyMeta {
   /** Elevation every `stepM` metres along the road, m. */
   ele: { stepM: number; m: number[] }
   milestones: { m: number; name: string; kind: MilestoneKind }[]
+  /**
+   * Where the road is a bridge (scripts/journeys/bridges.mjs, from OpenStreetMap), metres along it as `ele`
+   * counts them; `ele` is already laid straight across each. Older files have none.
+   */
+  bridges?: { m: [number, number]; name?: string; structure?: string }[]
+}
+
+/** A stretch of the road on a bridge: the 3D view builds the bridge there instead of pressing the ground up to the road. */
+export interface Bridge {
+  fromM: number
+  toM: number
+  name?: string
+  /** OpenStreetMap's `bridge:structure` (suspension, arch, beam…), or the kind of bridge (viaduct, movable…). */
+  structure?: string
 }
 
 export interface Milestone {
@@ -48,12 +62,21 @@ export interface JourneyCourse {
   route: Route
   lengthM: number
   milestones: Milestone[]
+  /** In order along the road; none on an imported route. */
+  bridges: Bridge[]
 }
 
-// Shipped elevation is sparse (every 50 or 250 m), so smooth over a few samples
-// of it, not the 50 m the importers use on dense GPX tracks.
+// Shipped elevation is sparse (every 50 or 250 m), and on a road cut into a
+// steep hillside it carries the slope above and below the road: heights wobble
+// several metres from one sample to the next. So it's smoothed over a good few
+// samples, not the 50 m the importers use on dense GPX tracks, and the grade is
+// let change only as fast as a real road's does (4 % per 100 m). Measured on the
+// Stelvio, Alpe d'Huez, Ventoux, Big Sur and London to Box Hill: each kilometre's
+// average is unchanged, while the steepest moment went from 18-20 % (the real
+// roads top out at 12-14 %) to 10-13 %, and the grade on screen no longer jumps
+// 15 points in 100 m.
 const PROFILE: Record<'drop' | 'grand', ProfileOptions> = {
-  drop: { spacingM: 10, spikeWindowM: 0, smoothWindowM: 250, gradeBaselineM: 100 },
+  drop: { spacingM: 10, spikeWindowM: 0, smoothWindowM: 600, gradeBaselineM: 300, maxGradeChangePer10mPct: 0.4 },
   grand: { spacingM: 50, spikeWindowM: 0, smoothWindowM: 1000, gradeBaselineM: 500 },
 }
 
@@ -104,7 +127,11 @@ export function courseFromData(data: JourneyData): JourneyCourse {
   const lengthM = route.distanceM
   const scale = data.lengthM > 0 ? lengthM / data.lengthM : 1
   const milestones = data.milestones.map((m) => ({ atM: Math.min(lengthM, m.m * scale), name: m.name, kind: m.kind }))
-  return { id: data.id, name: data.name, kind: data.kind, start: data.start, end: data.end, route, lengthM, milestones: withHalfway(lengthM, milestones) }
+  const bridges = (data.bridges ?? [])
+    .map(({ m: [from, to], name, structure }) => ({ fromM: from * scale, toM: Math.min(lengthM, to * scale), ...(name ? { name } : {}), ...(structure ? { structure } : {}) }))
+    .filter((b) => b.toM > b.fromM)
+    .sort((a, b) => a.fromM - b.fromM)
+  return { id: data.id, name: data.name, kind: data.kind, start: data.start, end: data.end, route, lengthM, milestones: withHalfway(lengthM, milestones), bridges }
 }
 
 /** An imported route as a journey: distance from watts along its road, no slope control. */
@@ -118,5 +145,20 @@ export function courseFromRoute(route: Route): JourneyCourse {
     route,
     lengthM: route.distanceM,
     milestones: withHalfway(route.distanceM, [{ atM: route.distanceM, name: 'the finish', kind: 'finish' }]),
+    bridges: [],
   }
+}
+
+/** The bridge the road is on at `atM`, if any (`bridges` in order). */
+export function bridgeAt(bridges: readonly Bridge[], atM: number): Bridge | null {
+  let lo = 0
+  let hi = bridges.length - 1
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1
+    const b = bridges[mid]!
+    if (atM < b.fromM) hi = mid - 1
+    else if (atM > b.toM) lo = mid + 1
+    else return b
+  }
+  return null
 }

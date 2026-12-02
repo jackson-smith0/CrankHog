@@ -52,17 +52,23 @@ test('Settings: Bibi is a caricature that swaps photos with every sample', async
     heads.push(await toon.getAttribute('data-head'))
   }
   expect(new Set(heads).size).toBe(3)
-  // it talks: the jaw moves while the line is being said
+  // it talks: the jaw drops while the line is being said (moved down by a transform, from 0 at rest)
   await page.getByTestId('coach-preview').click()
   await expect
-    .poll(() => page.evaluate(() => Number(document.querySelector('[data-testid="coach-toon"] [data-part="jaw"]')?.getAttribute('y'))), { timeout: 3000, intervals: [30] })
-    .toBeGreaterThan(-7.5)
+    .poll(
+      () =>
+        page.evaluate(() => Number(/translate\(0 ([-\d.]+)\)/.exec(document.querySelector('[data-testid="coach-toon"] [data-part="jaw"]')?.getAttribute('transform') ?? '')?.[1] ?? NaN)),
+      { timeout: 3000, intervals: [30] },
+    )
+    .toBeGreaterThan(0.5)
 })
 
 test('ride: Bibi rides alongside and says his line, and stands still when the Mac asks for less motion', async () => {
   const { page } = ctx
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await openFreeRide(page)
+  // Journeys off would still drop the ride somewhere for the view, and show the map: this one stays on the coach's road
+  await page.getByTestId('where-to-select').selectOption('none')
   await page.getByTestId('start-ride').click()
   const along = page.getByTestId('ride-along')
   await expect(along.getByRole('img', { name: /Bibi, riding next to you/ })).toBeVisible()
@@ -73,10 +79,10 @@ test('ride: Bibi rides alongside and says his line, and stands still when the Ma
   const pose = () =>
     page.evaluate(() => {
       const svg = document.querySelector('[data-testid="ride-along-coach"] [data-testid="coach-toon"] svg')
-      return [svg?.querySelector('[data-part="root"]')?.getAttribute('transform'), svg?.querySelector('[data-part="jaw"]')?.getAttribute('y')]
+      return [svg?.querySelector('[data-part="root"]')?.getAttribute('transform'), svg?.querySelector('[data-part="jaw"]')?.getAttribute('transform')]
     })
   const first = await pose()
-  expect(first).toEqual(['translate(0.00 0.00)', '-8.00'])
+  expect(first).toEqual(['translate(0.00 0.00)', 'translate(0 0.00)'])
   await page.waitForTimeout(400)
   expect(await pose()).toEqual(first)
 
@@ -114,9 +120,13 @@ test('Settings: The Donald has his own caricature, four photos and a long red ti
     heads.push(await toon.getAttribute('data-head'))
   }
   expect(new Set(heads).size).toBe(4)
-  // both layers, head and jaw, are his photos (small ones are inlined as data URIs)
+  // both layers showing, head and jaw, are his photos (small ones are inlined as data URIs; every photo of the set is
+  // drawn, the others hidden, so a new line never waits for one to load)
   const layers = await page.evaluate(() =>
-    [...document.querySelectorAll('[data-testid="coach-toon"] image')].map((i) => i.getAttribute('href') ?? '').filter((h) => /trump-.*\.webp$/.test(h) || h.startsWith('data:image/webp')).length,
+    [...document.querySelectorAll('[data-testid="coach-toon"] image')]
+      .filter((i) => i.getAttribute('visibility') !== 'hidden')
+      .map((i) => i.getAttribute('href') ?? '')
+      .filter((h) => /trump-.*\.webp$/.test(h) || h.startsWith('data:image/webp')).length,
   )
   expect(layers).toBe(2)
 })

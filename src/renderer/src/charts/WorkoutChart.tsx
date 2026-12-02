@@ -21,13 +21,17 @@ export interface WorkoutChartProps {
   actual?: ArrayLike<number | null>
   cursorS?: number | null
   height?: number
+  /** A slim strip (the full-window view's cockpit): the blocks get the height, the labels shrink or go. */
+  compact?: boolean
   selected?: number | null
   onSelect?: (index: number) => void
   /** Accessible title. */
   title: string
 }
 
-const PAD = { top: 12, right: 12, bottom: 22, left: 40 }
+const FULL_PAD = { top: 12, right: 12, bottom: 22, left: 40 }
+/** For a strip a few dozen pixels high: no %-of-FTP labels down the side, small time labels under it. */
+const COMPACT_PAD = { top: 3, right: 4, bottom: 11, left: 4 }
 const FREE_FRAC = 0.6
 const MAX_FRAC = 1.5
 const ROUND = 4
@@ -37,7 +41,8 @@ const ROUND = 4
  * both labelled on hover), the FTP reference line, and the actual power line
  * on the same watts axis. SVG so it's crisp, themeable and hoverable.
  */
-export function WorkoutChart({ blocks, durationS, ftpW, actual, cursorS, height = 180, selected, onSelect, title }: WorkoutChartProps) {
+export function WorkoutChart({ blocks, durationS, ftpW, actual, cursorS, height = 180, selected, onSelect, title, compact = false }: WorkoutChartProps) {
+  const PAD = compact ? COMPACT_PAD : FULL_PAD
   const ref = useRef<SVGSVGElement>(null)
   const [width, setWidth] = useState(900)
   const [hover, setHover] = useState<{ x: number; s: number } | null>(null)
@@ -155,7 +160,7 @@ export function WorkoutChart({ blocks, durationS, ftpW, actual, cursorS, height 
         {[0.5, 1, 1.5].filter((f) => f < maxFrac).map((f) => (
           <g key={f}>
             <line x1={PAD.left} x2={width - PAD.right} y1={y(f)} y2={y(f)} stroke="var(--color-line)" strokeWidth={1} />
-            <text x={PAD.left - 6} y={y(f) + 3} textAnchor="end" fontSize={10} fill="var(--color-ink-faint)">
+            <text x={PAD.left - 6} y={y(f) + 3} textAnchor="end" fontSize={10} fill="var(--color-ink-faint)" display={compact ? 'none' : undefined}>
               {f === 1 ? 'FTP' : `${Math.round(f * 100)}%`}
             </text>
           </g>
@@ -179,7 +184,7 @@ export function WorkoutChart({ blocks, durationS, ftpW, actual, cursorS, height 
         )}
         <line x1={PAD.left} x2={width - PAD.right} y1={baseY} y2={baseY} stroke="var(--color-line-strong)" strokeWidth={1} />
         {ticks.map((t) => (
-          <text key={t} x={x(t)} y={height - 6} textAnchor="middle" fontSize={10} fill="var(--color-ink-faint)">
+          <text key={t} x={x(t)} y={height - (compact ? 1 : 6)} textAnchor="middle" fontSize={compact ? 8 : 10} fill="var(--color-ink-faint)">
             {formatDuration(t)}
           </text>
         ))}

@@ -414,6 +414,7 @@ export class RideSession {
       power: hub.value('power', now),
       cadence: hub.value('cadence', now),
       hr: hub.value('hr', now),
+      speed: hub.value('speed', now),
       intensityPct: this.deps.controller.currentSettings.intensityPct,
     }
     const planned = this.plan.tick(input)

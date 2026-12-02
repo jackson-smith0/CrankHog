@@ -8,8 +8,10 @@ import { parseJournal } from './journal'
 import { courseFromData } from '../journeys/course'
 import { DEFAULT_BIKE, steadySpeedForPower } from '../physics/bike'
 import { FlatRoadLayer } from './flat-road'
+import { WorkoutPlan } from './workout-plan'
 import { JourneyLayer, type PlanLayer } from '../journeys/layer'
 import { encodePolyline } from '../journeys/polyline'
+import type { Workout } from '../workout/model'
 import type { RidePlan } from './plan'
 import { RideSession, type JournalSink, type SessionEvent } from './session'
 
@@ -464,6 +466,67 @@ describe('RideSession on a journey', () => {
     expect(session.currentState).toBe('paused')
     expect(session.planTick.speed! * 3.6).toBeLessThan(3)
     expect(session.liveTick.speed).toBe(0)
+  })
+
+  it('on a bike with only a speed sensor, records the wheel speed and distance along the road', async () => {
+    const layer = new JourneyLayer({ course, journeyId: null, startM: 0, terrain: 'real', rider: { riderKg: 75 }, gps: true })
+    const { session, ride } = setup({ layer })
+    session.start()
+    await ride(120, null, null, 140, 8)
+    const { records } = await session.finish()
+    expect(records.length).toBeGreaterThan(110)
+    expect(records.every((r) => r.speed === 8)).toBe(true)
+    expect(records.at(-1)!.distance).toBe(records.length * 8)
+    expect(records.every((r) => typeof r.lat === 'number')).toBe(true)
+    expect(Math.abs(layer.riddenM - records.at(-1)!.distance)).toBeLessThanOrEqual(8)
+  })
+})
+
+describe('RideSession with Journeys off (a road just to look at)', () => {
+  // 30 km due north from the Eiffel Tower, all of it a 4 % descent
+  const pts: [number, number][] = Array.from({ length: 61 }, (_, i) => [48.8584 + (i * 500) / 111_195, 2.2945])
+  const downhill = courseFromData({
+    v: 1, id: 'd', name: 'Down Road', kind: 'drop', blurb: '', start: 'Top', end: 'Bottom', lengthM: 30_000, gainM: 0,
+    line: encodePolyline(pts), ele: { stepM: 50, m: Array.from({ length: 601 }, (_, i) => 1235 - i * 2) }, milestones: [{ m: 30_000, name: 'Bottom', kind: 'finish' }],
+  })
+  const scenery = () => new JourneyLayer({ course: downhill, journeyId: null, startM: 0, terrain: 'real', rider: { riderKg: 75 }, gps: true, scenery: true })
+  const erg: Workout = { id: 'test:erg', name: 'Steady', tags: [], sportType: 'bike', source: 'user', segments: [{ kind: 'steady', durationS: 1200, power: { unit: 'ftp', value: 0.8 } }] }
+
+  it('on a bike with only a speed sensor, records the wheel speed and distance, and the dot follows them', async () => {
+    const layer = scenery()
+    const { session, ride } = setup({ layer })
+    session.start()
+    await ride(120, null, null, 140, 8)
+    const { records } = await session.finish()
+    expect(records.length).toBeGreaterThan(110)
+    expect(records.every((r) => r.speed === 8)).toBe(true)
+    expect(records.at(-1)!.distance).toBe(records.length * 8)
+    expect(records.every((r) => r.lat === undefined && r.altitude === null && r.grade === null)).toBe(true)
+    expect(Math.abs(layer.riddenM - records.at(-1)!.distance)).toBeLessThanOrEqual(8)
+  })
+
+  it('stops the clock of an ERG workout 3 s after the rider stops for a bottle, even down a hill', async () => {
+    const layer = scenery()
+    const { session, ride, isPaused } = setup({ layer, plan: new WorkoutPlan(erg, { ftpW: 250 }) })
+    session.start()
+    await ride(120, 200)
+    expect(session.planTick.desired).toEqual({ mode: 'erg', watts: 200 })
+    const movingBefore = session.movingSeconds
+    await ride(5, 0, 0)
+    expect(session.currentState).toBe('paused')
+    expect(isPaused()).toBe(true)
+    // a few seconds of zeros, not a minute and a half of coasting
+    expect(session.movingSeconds - movingBefore).toBeLessThanOrEqual(4)
+    await ride(60, 0, 0)
+    expect(session.currentState).toBe('paused')
+    await ride(3, 200)
+    expect(session.currentState).toBe('riding')
+    await ride(60, 200)
+    const { records } = await session.finish()
+    expect(records.filter((r) => r.power === 0).length).toBeLessThanOrEqual(4)
+    // the speed and distance are the flat road's, whatever the view's road does
+    expect(records.at(-1)!.speed!).toBeCloseTo(steadySpeedForPower(200, 0, DEFAULT_BIKE), 1)
+    expect(records.every((r) => r.lat === undefined && r.grade === null)).toBe(true)
   })
 })
 
