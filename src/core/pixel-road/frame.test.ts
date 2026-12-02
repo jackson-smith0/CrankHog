@@ -105,19 +105,26 @@ describe('the layout', () => {
   })
 
   it('never lets a rider touch the metric boxes, at any size, pose, hill or gap', () => {
-    // the highest any rider's pixels can reach, over every sprite, the highest road and a standing bob
-    for (const { kind, s } of SPRITES) {
-      for (const roadH of [-ROAD_HEIGHT_MAX, 0, ROAD_HEIGHT_MAX]) {
-        for (const bob of [0, 1]) {
-          const box = castBox(kind, 100, roadH, s, bob)
-          for (const dpr of [1, 1.5, 2, 3]) {
-            for (let cssW = 240; cssW <= 2400; cssW += 16) {
-              const l = pixelLayout(cssW, dpr)
-              expect(intersects({ ...box, x: 0, w: l.artW }, l.hud)).toBe(false)
-            }
-          }
-        }
+    // A rider's height on screen doesn't depend on the panel, and the boxes' band doesn't depend on the rider,
+    // so the two are worked out separately: the highest any rider's pixels reach, over every sprite, the
+    // highest and lowest road and a standing bob, against the deepest the band reaches at any size.
+    let highest = Infinity
+    for (const { kind, s } of SPRITES)
+      for (const roadH of [-ROAD_HEIGHT_MAX, 0, ROAD_HEIGHT_MAX])
+        for (const bob of [0, 1]) highest = Math.min(highest, castBox(kind, 100, roadH, s, bob).y)
+    let deepest = 0
+    for (const dpr of [1, 1.25, 1.5, 2, 2.5, 3])
+      for (let cssW = 240; cssW <= 2400; cssW += 4) {
+        const l = pixelLayout(cssW, dpr)
+        expect(l.hud.y).toBe(0)
+        deepest = Math.max(deepest, l.hud.y + l.hud.h)
       }
+    expect(highest).toBeGreaterThan(deepest)
+    // and the same thing asked directly, for the extremes
+    const top = SPRITES.reduce((best, c) => (castBox(c.kind, 0, ROAD_HEIGHT_MAX, c.s, 1).y < castBox(best.kind, 0, ROAD_HEIGHT_MAX, best.s, 1).y ? c : best))
+    for (const cssW of [240, 559, 560, 2400]) {
+      const l = pixelLayout(cssW, 3)
+      expect(intersects({ ...castBox(top.kind, l.riderX, ROAD_HEIGHT_MAX, top.s, 1), x: 0, w: l.artW }, l.hud)).toBe(false)
     }
     // and the lanes put the coach and Sir Loin a little further up the road than you
     expect(LANE.coach).toBeLessThan(LANE.rider)

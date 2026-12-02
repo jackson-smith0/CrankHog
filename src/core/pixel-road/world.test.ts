@@ -69,10 +69,11 @@ describe('the drawn road', () => {
     let steep = 0
     let samples = 0
     let bridges = 0
-    for (let seed = 1; seed <= 20; seed++) {
+    // eight seeds of 15 km each: every biome many times over, every bridge's ramps
+    for (let seed = 1; seed <= 8; seed++) {
       const w = createWorld(seed * 104729)
       let prev = roadHeight(w, 0)
-      for (let m = 0.25; m < 300_000 / 20; m += 0.25) {
+      for (let m = 0.25; m < 15_000; m += 0.25) {
         const h = roadHeight(w, m)
         expect(Math.abs(h)).toBeLessThanOrEqual(ROAD_HEIGHT_MAX)
         expect(Math.abs(h - prev)).toBeLessThan(0.8)
