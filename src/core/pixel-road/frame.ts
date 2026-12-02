@@ -417,7 +417,8 @@ export function renderFrame(r: Raster, s: SceneInput, c: FrameCaches): void {
       prev = h
     }
   }
-  fog(r, fogCol, wv.fog * 0.5, 0, MID_BASE + 6)
+  // each later pass only covers the rows its own layer reaches, so the sky isn't fogged over and over
+  fog(r, fogCol, wv.fog * 0.5, MID_BASE - 60, MID_BASE + 6)
 
   // the verge behind the road
   {
@@ -518,7 +519,7 @@ export function renderFrame(r: Raster, s: SceneInput, c: FrameCaches): void {
       r.rect(tx + 27, deckY - 14, 7, 1, pc.dark)
     }
   }
-  fog(r, fogCol, wv.fog * 0.3, 0, OBJ_BASE)
+  fog(r, fogCol, wv.fog * 0.3, OBJ_BASE - 60, OBJ_BASE)
 
   // the road, and the ground or river under it
   {
@@ -643,7 +644,7 @@ export function renderFrame(r: Raster, s: SceneInput, c: FrameCaches): void {
       }
     }
   }
-  fog(r, fogCol, wv.fog * 0.15, 0, AH)
+  fog(r, fogCol, wv.fog * 0.15, OBJ_BASE - 60, AH)
 
   // tumbleweed across the canyon road
   if (has('canyon')) {

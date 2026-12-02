@@ -1,7 +1,7 @@
 // A small software raster: the Pixel Road draws every frame into a typed array
 // of packed pixels, so what it draws can be tested without a DOM. Coordinates
 // are art pixels; shapes snap to whole pixels the way a 16-bit console's did.
-import { alpha, blue, green, pack, red, type Pixel } from './color'
+import { alpha, blue, green, red, type Pixel } from './color'
 
 export interface PixelBlock {
   w: number
@@ -54,15 +54,20 @@ export class Raster implements PixelBlock {
     const y0 = Math.max(0, Math.round(y))
     const x1 = Math.min(this.w, Math.round(x) + Math.max(1, Math.round(w)))
     const y1 = Math.min(this.h, Math.round(y) + Math.max(1, Math.round(h)))
-    const cr = red(c) * a
-    const cg = green(c) * a
-    const cb = blue(c) * a
+    // the hot loop for fog and lamplight: channel maths inlined, no calls per pixel
+    const cr = red(c) * a + 0.5
+    const cg = green(c) * a + 0.5
+    const cb = blue(c) * a + 0.5
     const u = 1 - a
+    const px = this.px
     for (let yy = y0; yy < y1; yy++) {
-      for (let xx = x0; xx < x1; xx++) {
-        const i = yy * this.w + xx
-        const p = this.px[i] ?? 0
-        this.px[i] = pack(red(p) * u + cr, green(p) * u + cg, blue(p) * u + cb) >>> 0
+      const row = yy * this.w
+      for (let i = row + x0; i < row + x1; i++) {
+        const p = px[i] ?? 0
+        const r = ((p & 255) * u + cr) | 0
+        const g = (((p >>> 8) & 255) * u + cg) | 0
+        const b = (((p >>> 16) & 255) * u + cb) | 0
+        px[i] = (0xff000000 | (b << 16) | (g << 8) | r) >>> 0
       }
     }
   }
