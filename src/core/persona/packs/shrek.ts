@@ -422,7 +422,7 @@ export const SHREK: PersonaPack = {
     id: 'shrek',
     name: 'Shrek',
     tagline: 'A grumpy swamp ogre who wants you out of his garage. Pedal harder and he might let you leave.',
-    voiceHint: { rate: 0.92, pitch: 0.7, preferVoices: ['Daniel', 'Rocko', 'Fred', 'Alex', 'Tom'] },
+    voiceHint: { rate: 0.92, pitch: 0.7, preferVoices: ['Daniel', 'Rocko', 'Fred', 'Alex', 'Tom'], naturalVoice: 'bm_lewis' },
   },
   lines: b.build(),
 }

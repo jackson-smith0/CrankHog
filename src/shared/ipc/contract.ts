@@ -62,6 +62,21 @@ export const UpdateStatusSchema = z.discriminatedUnion('state', [
   z.object({ state: z.literal('error'), message: z.string() }),
 ])
 export type UpdateStatus = z.infer<typeof UpdateStatusSchema>
+
+/** The natural coach voices (Kokoro, src/main/voices): downloaded once per Mac, then spoken on it. */
+export const NaturalVoicesStatusSchema = z.discriminatedUnion('state', [
+  /** The web and iPhone builds: Mac voices only. */
+  z.object({ state: z.literal('unsupported') }),
+  /** `receivedBytes`: what a stopped download left, for the next one to pick up. */
+  z.object({ state: z.literal('absent'), totalBytes: z.number(), receivedBytes: z.number().optional() }),
+  z.object({ state: z.literal('downloading'), receivedBytes: z.number(), totalBytes: z.number() }),
+  z.object({ state: z.literal('ready'), totalBytes: z.number() }),
+  z.object({ state: z.literal('failed'), error: z.string(), receivedBytes: z.number(), totalBytes: z.number() }),
+  /** Downloaded, but the engine failed to load: lines use a Mac voice until the next ride or Try again. */
+  z.object({ state: z.literal('error'), error: z.string(), totalBytes: z.number() }),
+])
+export type NaturalVoicesStatus = z.infer<typeof NaturalVoicesStatusSchema>
+const NaturalVoiceId = z.string().regex(/^[ab][fm]_[a-z]{2,20}$/)
 /** Google sign-in and the CrankHog calendar mirrored there. Never carries a token. */
 export const GoogleStatusSchema = z.object({
   /** A Google app is available: built into this build, or the rider's own. */
@@ -273,6 +288,26 @@ export const invoke = {
   'update.download': { req: Empty, res: UpdateStatusSchema },
   /** Quits and installs a downloaded update. Refused (ok: false) unless one is ready. */
   'update.install': { req: Empty, res: Ok },
+
+  // ---- natural coach voices (Mac app only) ----
+  'voices.status': { req: Empty, res: NaturalVoicesStatusSchema },
+  /** Starts (or resumes) the download; progress comes as voices.status events. */
+  'voices.download': { req: Empty, res: NaturalVoicesStatusSchema },
+  /** Stops a download, keeping what it got so far for the next one to pick up. */
+  'voices.stop': { req: Empty, res: NaturalVoicesStatusSchema },
+  /** Stops a download and deletes the voices, part-downloaded files and all. */
+  'voices.remove': { req: Empty, res: NaturalVoicesStatusSchema },
+  /** Says one chunk of a line (see speechChunks): mono audio at `sampleRate`. Chunks are made in the order asked. */
+  'voices.say': {
+    req: z.object({ text: z.string().trim().min(1).max(400), voice: NaturalVoiceId, speed: z.number().min(0.5).max(2) }),
+    res: z.object({ ok: z.boolean(), pcm: z.custom<Float32Array>((v) => v instanceof Float32Array).optional(), sampleRate: z.number().optional(), error: z.string().optional() }),
+  },
+  /** Forgets every chunk still waiting to be made (the coach was cut off or muted). */
+  'voices.hush': { req: Empty, res: Ok },
+  /** Starts the voice process and loads its engine, so the first line of a ride isn't slow. `retry`: also after the engine failed to load (a ride is starting, or Try again). */
+  'voices.warm': { req: z.object({ retry: z.boolean().optional() }).strict(), res: Ok },
+  /** Whether the voice engine loads in this build (the packaged-app self-test). */
+  'voices.check': { req: Empty, res: z.object({ ok: z.boolean(), runtime: z.string().nullable(), error: z.string().nullable() }) },
 
   // ---- settings (main-owned JSON) ----
   'settings.get': { req: Empty, res: AppSettingsSchema },
@@ -554,6 +589,7 @@ export interface EventMap {
   'mcp.call': { callId: string; name: string; args: unknown }
   'mcp.status': McpStatus
   'update.status': UpdateStatus
+  'voices.status': NaturalVoicesStatus
   'ai.stream.delta': { streamId: string; text: string }
   /** `toolCalls`: what the coach chat proposed, unchecked (the renderer validates each before showing it). */
   'ai.stream.end': { streamId: string; text: string | null; error: string | null; code: string | null; model: string | null; toolCalls?: { name: string; input: unknown }[] }

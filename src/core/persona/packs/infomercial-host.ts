@@ -422,7 +422,7 @@ export const INFOMERCIAL_HOST: PersonaPack = {
     id: 'infomercial-host',
     name: 'The Infomercial Host',
     tagline: "But wait, there's more! Every interval sold at full volume. Operators are standing by.",
-    voiceHint: { rate: 1.3, pitch: 1.1, preferVoices: ['Superstar', 'Fred', 'Ralph', 'Tom'] },
+    voiceHint: { rate: 1.3, pitch: 1.1, preferVoices: ['Superstar', 'Fred', 'Ralph', 'Tom'], naturalVoice: 'am_eric' },
   },
   lines: b.build(),
 }

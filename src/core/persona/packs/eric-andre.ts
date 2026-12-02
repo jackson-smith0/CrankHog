@@ -426,7 +426,7 @@ export const ERIC_ANDRE: PersonaPack = {
     id: 'eric-andre',
     name: 'Eric Andre',
     tagline: "Screaming, desk-smashing talk-show chaos. Tonight's guest is your interval. It never showed up.",
-    voiceHint: { rate: 1.3, pitch: 1.1, preferVoices: ['Eddy', 'Superstar', 'Jester', 'Alex'] },
+    voiceHint: { rate: 1.3, pitch: 1.1, preferVoices: ['Eddy', 'Superstar', 'Jester', 'Alex'], naturalVoice: 'am_puck' },
   },
   lines: b.build(),
 }

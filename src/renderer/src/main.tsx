@@ -9,6 +9,7 @@ import { startFanControl } from './runtime/fan'
 import { loadSettings } from './stores/settings'
 import { loadCustomCoaches } from './coach/custom'
 import { startUpdateStatus } from './stores/updates'
+import { startNaturalVoicesStatus } from './audio/natural-voices'
 import { startWhatsNew } from './features/whats-new/whats-new'
 import { startActivitySync } from './plan/intervals-activities'
 import { startGoogleMirror } from './plan/google-mirror'
@@ -25,6 +26,7 @@ await loadSettings()
 await loadCustomCoaches()
 startTheme()
 startUpdateStatus()
+startNaturalVoicesStatus()
 const runtime = initRuntime(info)
 startFanControl(runtime)
 

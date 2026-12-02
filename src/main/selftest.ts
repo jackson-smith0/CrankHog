@@ -17,11 +17,14 @@ export function runSelfTestIfRequested(win: BrowserWindow): void {
   win.webContents.once('did-finish-load', () => {
     win.webContents
       .executeJavaScript(
-        // the updater's status shows whether this build can update itself (packaged, Developer ID signed)
-        "Promise.all([window.crankhog.invoke('app.ping', { msg: 'selftest' }), window.crankhog.invoke('update.status', {})]).then(([r, update]) => JSON.stringify({ r, update, url: location.href }))",
+        // the updater's status shows whether this build can update itself (packaged, Developer ID signed);
+        // voices.check loads ONNX Runtime from Resources/kokoro-runtime in the natural voices' own process
+        "Promise.all([window.crankhog.invoke('app.ping', { msg: 'selftest' }), window.crankhog.invoke('update.status', {}), window.crankhog.invoke('voices.check', {})]).then(([r, update, voices]) => JSON.stringify({ r, update, voices, url: location.href }))",
       )
       .then((json: string) => {
         clearTimeout(timer)
+        const { voices } = JSON.parse(json) as { voices: { ok: boolean; error: string | null } }
+        if (!voices.ok) return fail(`the natural voices' engine didn't load: ${voices.error}`)
         process.stdout.write(`SELFTEST OK ${json}\n`)
         app.exit(0)
       })

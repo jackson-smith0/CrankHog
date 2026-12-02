@@ -409,7 +409,7 @@ export const DISAPPOINTED_DAD: PersonaPack = {
     id: 'disappointed-dad',
     name: 'Disappointed Dad',
     tagline: "Not angry. Just disappointed. He set up the trainer, you know.",
-    voiceHint: { rate: 0.92, pitch: 0.85, preferVoices: ['Ralph', 'Fred', 'Alex'] },
+    voiceHint: { rate: 0.92, pitch: 0.85, preferVoices: ['Ralph', 'Fred', 'Alex'], naturalVoice: 'am_michael' },
   },
   lines: b.build(),
 }

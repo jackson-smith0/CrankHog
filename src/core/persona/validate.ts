@@ -16,6 +16,7 @@ const VoiceHintSchema = z.object({
   rate: z.number().min(0.1).max(10),
   pitch: z.number().min(0).max(2),
   preferVoices: z.array(z.string().trim().min(1).max(60)).max(10),
+  naturalVoice: z.string().regex(/^[ab][fm]_[a-z]{2,20}$/).nullable().optional(),
 })
 
 const MetaSchema = z.object({

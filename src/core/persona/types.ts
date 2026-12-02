@@ -175,6 +175,11 @@ export interface VoiceHint {
   pitch: number
   /** macOS voice names in order of preference, e.g. 'Daniel', 'Alex', 'Samantha'. */
   preferVoices: readonly string[]
+  /**
+   * The coach's natural voice (a Kokoro voice id, see src/core/voice/kokoro-voices.ts).
+   * null keeps a Mac voice even with natural voices on: a novelty voice Kokoro has nothing like.
+   */
+  naturalVoice?: string | null
 }
 
 export interface PersonaMeta {

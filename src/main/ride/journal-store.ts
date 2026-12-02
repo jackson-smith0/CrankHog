@@ -37,6 +37,11 @@ export class JournalStore {
     mkdirSync(this.dir, { recursive: true })
   }
 
+  /** A ride is being journaled now. */
+  get riding(): boolean {
+    return this.open.size > 0
+  }
+
   pathFor(rideId: string): string {
     if (!SAFE_ID.test(rideId)) throw new Error(`Invalid ride id ${rideId}`)
     return join(this.dir, `${rideId}.ndjson`)

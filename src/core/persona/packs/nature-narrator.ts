@@ -424,7 +424,7 @@ export const NATURE_NARRATOR: PersonaPack = {
     id: 'nature-narrator',
     name: 'The Nature Narrator',
     tagline: 'A hushed wildlife documentary. You are the slowest animal in the garage.',
-    voiceHint: { rate: 0.85, pitch: 0.95, preferVoices: ['Daniel', 'Albert', 'Grandpa', 'Alex'] },
+    voiceHint: { rate: 0.85, pitch: 0.95, preferVoices: ['Daniel', 'Albert', 'Grandpa', 'Alex'], naturalVoice: 'bm_george' },
   },
   lines: b.build(),
 }

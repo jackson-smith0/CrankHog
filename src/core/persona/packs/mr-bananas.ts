@@ -420,7 +420,7 @@ export const MR_BANANAS: PersonaPack = {
     id: 'mr-bananas',
     name: 'Mr. Bananas',
     tagline: 'A chimp in a tracksuit. Hoots, flings, demands bananas, then gives annoyingly good advice.',
-    voiceHint: { rate: 1.15, pitch: 1.35, preferVoices: ['Bahh', 'Boing', 'Jester', 'Junior', 'Alex'] },
+    voiceHint: { rate: 1.15, pitch: 1.35, preferVoices: ['Bahh', 'Boing', 'Jester', 'Junior', 'Alex'], naturalVoice: null },
   },
   lines: b.build(),
 }

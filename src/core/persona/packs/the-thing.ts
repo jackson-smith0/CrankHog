@@ -418,7 +418,7 @@ export const THE_THING: PersonaPack = {
     id: 'the-thing',
     name: 'The Thing Under the Trainer',
     tagline: 'Lives under your trainer. Screams louder the harder you ride. Sometimes a word gets out.',
-    voiceHint: { rate: 1.05, pitch: 0.7, preferVoices: ['Bad News', 'Trinoids', 'Zarvox', 'Fred', 'Alex'] },
+    voiceHint: { rate: 1.05, pitch: 0.7, preferVoices: ['Bad News', 'Trinoids', 'Zarvox', 'Fred', 'Alex'], naturalVoice: null },
   },
   lines: b.build(),
 }

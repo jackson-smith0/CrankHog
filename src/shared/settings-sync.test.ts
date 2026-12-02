@@ -10,7 +10,7 @@ describe('settings sync', () => {
   it('carries the rider part to another device without its devices, folder or voice', () => {
     const mac = mergeSettings(DEFAULT_SETTINGS, {
       units: 'metric',
-      coach: { personaId: 'zen', voiceName: 'Samantha', notes: 'knees' },
+      coach: { personaId: 'zen', voiceName: 'Samantha', voiceEngine: 'natural', naturalVoice: 'am_fenrir', notes: 'knees' },
       rememberedDevices: [{ role: 'trainer', chooserId: 'abc', name: 'KICKR', lastConnectedAt: 1 }],
       exportDir: '/Users/ray/Rides',
       cloud: { deviceId: 'mac-1' },
@@ -21,6 +21,9 @@ describe('settings sync', () => {
     expect(merged.coach.personaId).toBe('zen')
     expect(merged.coach.notes).toBe('knees')
     expect(merged.coach.voiceName).toBe('Daniel')
+    // the natural voices are downloaded per Mac; the rider's pick of one follows them
+    expect(merged.coach.voiceEngine).toBe('mac')
+    expect(merged.coach.naturalVoice).toBe('am_fenrir')
     expect(merged.rememberedDevices).toEqual([])
     expect(merged.exportDir).toBeNull()
     expect(merged.cloud.deviceId).toBe('phone-1')
@@ -30,7 +33,7 @@ describe('settings sync', () => {
     const s = mergeSettings(DEFAULT_SETTINGS, { coach: { voiceName: 'Samantha' }, exportDir: '/x' })
     const d = deviceSettings(s)
     expect(d.exportDir).toBe('/x')
-    expect(d['coach.device']).toEqual({ voiceName: 'Samantha' })
+    expect(d['coach.device']).toEqual({ voiceName: 'Samantha', voiceEngine: 'mac' })
     expect(d.units).toBeUndefined()
   })
 })

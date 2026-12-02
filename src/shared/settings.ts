@@ -36,6 +36,10 @@ export const CoachPrefsSchema = z.object({
   profanity: z.preprocess((v) => (v === true ? 'unhinged' : v === false ? 'clean' : v), z.enum(['clean', 'mild', 'unhinged'])).default('clean'),
   voice: z.boolean().default(true),
   voiceName: z.string().max(120).nullable().default(null),
+  /** The Mac's own voices (Web Speech), or the natural voices downloaded in Settings → Coach (Kokoro; Mac app only). */
+  voiceEngine: z.enum(['mac', 'natural']).default('mac'),
+  /** The rider's natural voice (a Kokoro voice id); null lets each coach use its own. */
+  naturalVoice: z.string().max(40).nullable().default(null),
   rate: z.number().min(0.6).max(1.6).default(1.05),
   volume: z.number().min(0).max(1).default(0.9),
   /** Use AI-generated lines (quip packs / live lines) when an AI provider is set. */

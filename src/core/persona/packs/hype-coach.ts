@@ -414,7 +414,7 @@ export const HYPE_COACH: PersonaPack = {
     id: 'hype-coach',
     name: 'Hype Coach',
     tagline: 'Maximum energy, zero negativity. Every watt gets a cheer.',
-    voiceHint: { rate: 1.2, pitch: 1.15, preferVoices: ['Samantha', 'Ava', 'Allison'] },
+    voiceHint: { rate: 1.2, pitch: 1.15, preferVoices: ['Samantha', 'Ava', 'Allison'], naturalVoice: 'af_bella' },
   },
   lines: b.build(),
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { kokoroVoice } from '../../voice/kokoro-voices'
 import { coverageGaps, packCoverage } from '../coverage'
 import { CoachEngine, criterionHolds } from '../engine'
 import { detectProfanity, guardrailMatch } from '../guardrails'
@@ -72,6 +73,15 @@ describe('built-in packs', () => {
     for (const p of PACKS) {
       expect(p.meta.voiceHint?.preferVoices.length).toBeGreaterThan(0)
       expect(p.meta.tagline.length).toBeGreaterThan(0)
+    }
+  })
+
+  it('gives every persona a natural voice, or keeps a Mac one on purpose', () => {
+    for (const p of PACKS) {
+      const natural = p.meta.voiceHint?.naturalVoice
+      // null is a deliberate choice (a novelty voice); undefined would be an oversight
+      expect(natural, p.meta.id).not.toBeUndefined()
+      if (natural !== null) expect(kokoroVoice(natural)?.id, p.meta.id).toBe(natural)
     }
   })
 })

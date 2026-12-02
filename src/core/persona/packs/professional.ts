@@ -355,7 +355,7 @@ export const PROFESSIONAL: PersonaPack = {
     id: 'professional',
     name: 'Professional',
     tagline: 'Straight, useful cues. No jokes.',
-    voiceHint: { rate: 1, pitch: 1, preferVoices: ['Samantha', 'Alex', 'Daniel'] },
+    voiceHint: { rate: 1, pitch: 1, preferVoices: ['Samantha', 'Alex', 'Daniel'], naturalVoice: 'af_heart' },
   },
   lines: b.build(),
 }

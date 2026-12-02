@@ -33,8 +33,10 @@ export default defineConfig({
       // optional modules must be listed in `external`.
       externalizeDeps: false,
       rollupOptions: {
-        input: { index: resolve(__dirname, 'src/main/index.ts') },
-        external: ['electron', 'bufferutil', 'utf-8-validate'],
+        // kokoro-worker: the natural voices' own process (src/main/voices). It loads
+        // onnxruntime-node from Resources/kokoro-runtime at run time, never from the bundle.
+        input: { index: resolve(__dirname, 'src/main/index.ts'), 'kokoro-worker': resolve(__dirname, 'src/main/voices/kokoro-worker.ts') },
+        external: ['electron', 'bufferutil', 'utf-8-validate', 'onnxruntime-node'],
       },
     },
   },

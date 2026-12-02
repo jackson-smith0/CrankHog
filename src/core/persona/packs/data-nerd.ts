@@ -416,7 +416,7 @@ export const DATA_NERD: PersonaPack = {
     id: 'data-nerd',
     name: 'Data Nerd',
     tagline: 'W′bal, NP, torque and puns. Lives for a flat power trace.',
-    voiceHint: { rate: 1.1, pitch: 1.05, preferVoices: ['Alex', 'Tom', 'Samantha'] },
+    voiceHint: { rate: 1.1, pitch: 1.05, preferVoices: ['Alex', 'Tom', 'Samantha'], naturalVoice: 'af_nicole' },
   },
   lines: b.build(),
 }

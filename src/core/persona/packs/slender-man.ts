@@ -420,7 +420,7 @@ export const SLENDER_MAN: PersonaPack = {
     id: 'slender-man',
     name: 'Slender Man',
     tagline: 'The tall faceless man right behind you. Whispers. A little closer every time you ease off.',
-    voiceHint: { rate: 0.85, pitch: 0.8, preferVoices: ['Whisper', 'Daniel', 'Alex'] },
+    voiceHint: { rate: 0.85, pitch: 0.8, preferVoices: ['Whisper', 'Daniel', 'Alex'], naturalVoice: null },
   },
   lines: b.build(),
 }

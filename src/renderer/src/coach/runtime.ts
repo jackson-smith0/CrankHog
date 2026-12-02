@@ -16,6 +16,7 @@ import type { SensorHub } from '@core/sensors/hub'
 import type { Clock } from '@core/time/clock'
 import type { AppSettings, CoachPrefs } from '@shared/settings'
 import { speak, stopSpeaking } from '../audio/tts'
+import { warmNaturalVoices } from '../audio/natural-voices'
 import { bridge } from '../platform/bridge'
 import { rideStore } from '../stores/ride'
 import { settingsStore } from '../stores/settings'
@@ -44,6 +45,8 @@ export interface CoachRuntimeDeps {
   settings: { get(): AppSettings; subscribe(listener: (next: AppSettings, prev: AppSettings) => void): () => void }
   /** Speaks lines; null keeps the coach to text (automated tests, no speech engine). */
   voice: Voice | null
+  /** A ride is starting: get the voice ready, so its first line isn't slow (the natural voices load a model). */
+  warmVoice?: () => void
   /** Puts a line on the ride screen; `from` is the persona line behind it (absent for the app's own notices). */
   show(session: RideSession, text: string, from?: Pick<CoachLine, 'personaId' | 'priority'>): void
   /** Mute toggles (the C key, the phone remote, the ride screen's button). */
@@ -124,6 +127,7 @@ export class CoachRuntime {
     this.offResult?.()
     this.offResult = null
     const prefs = this.deps.settings.get()
+    if (this.queue && prefs.coach.enabled && prefs.coach.voice) this.deps.warmVoice?.()
     const plan = session.options.plan
     const workout = plan instanceof WorkoutPlan ? plan : null
     const segments = workout ? workoutSegments(workout) : null
@@ -295,6 +299,10 @@ export function createCoachRuntime(
     onSpeaking,
     settings,
     voice: opts.speak && typeof speechSynthesis !== 'undefined' ? voice : null,
+    // a ride start is also when natural voices that failed to load get another go
+    warmVoice: () => {
+      if (settings.get().coach.voiceEngine === 'natural') warmNaturalVoices({ retry: true })
+    },
     show: (session, text, from) => {
       if (session.currentState === 'finished') return
       session.setCoachLine(text)

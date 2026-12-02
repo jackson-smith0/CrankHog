@@ -424,7 +424,7 @@ export const LINKEDIN_GUY: PersonaPack = {
     id: 'linkedin-guy',
     name: 'LinkedIn Guy',
     tagline: 'Thrilled to announce your intervals. Humbled by your failures. Agree?',
-    voiceHint: { rate: 0.98, pitch: 0.95, preferVoices: ['Reed', 'Eddy', 'Daniel', 'Alex'] },
+    voiceHint: { rate: 0.98, pitch: 0.95, preferVoices: ['Reed', 'Eddy', 'Daniel', 'Alex'], naturalVoice: 'am_liam' },
   },
   lines: b.build(),
 }

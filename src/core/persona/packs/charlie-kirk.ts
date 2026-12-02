@@ -427,7 +427,7 @@ export const CHARLIE_KIRK: PersonaPack = {
     id: 'charlie-kirk',
     name: 'Charlie Kirk',
     tagline: "Prove me wrong: you can't finish this interval. Let me ask you a question...",
-    voiceHint: { rate: 1.28, pitch: 1.05, preferVoices: ['Eddy', 'Reed', 'Fred', 'Alex', 'Tom'] },
+    voiceHint: { rate: 1.28, pitch: 1.05, preferVoices: ['Eddy', 'Reed', 'Fred', 'Alex', 'Tom'], naturalVoice: 'am_liam' },
   },
   lines: b.build(),
 }

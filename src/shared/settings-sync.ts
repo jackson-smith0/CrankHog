@@ -39,9 +39,9 @@ export const SETTINGS_SYNC: Record<keyof AppSettings, Where> = {
   community: 'rider',
 }
 
-/** Fields inside a rider-level group that still belong to the device: the system voice. */
+/** Fields inside a rider-level group that still belong to the device: the Mac voice, and whether this Mac has the natural voices. */
 const DEVICE_FIELDS: Partial<Record<keyof AppSettings, readonly string[]>> = {
-  coach: ['voiceName'],
+  coach: ['voiceName', 'voiceEngine'],
 }
 
 function without(o: object, fields: readonly string[] | undefined): Record<string, unknown> {
