@@ -14,6 +14,12 @@ on:
 permissions:
   contents: read
 
+# onnxruntime-node's install script downloads its CUDA add-ons on Linux, from
+# outside npm, and a timeout there fails `npm ci`. The web app doesn't use
+# ONNX Runtime at all, so skip it.
+env:
+  ONNXRUNTIME_NODE_INSTALL: skip
+
 concurrency:
   group: pages
   cancel-in-progress: true

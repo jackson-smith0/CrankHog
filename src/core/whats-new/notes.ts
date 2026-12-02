@@ -18,6 +18,16 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
   {
+    version: '1.6.0',
+    title: 'Ride in 3D behind your own rider, hear your coach in a natural voice, and see your training levels.',
+    points: [
+      'The ride panel opens on a 3D road: you and your coach on the real road, with bridges and photos from above. Press F to fill the window.',
+      'With Journeys off, a ride goes along a famous road just for the view and keeps nothing of it. Settings → Journeys → Unless I pick → No map keeps the map off.',
+      'Settings → Coach → Voices: download the natural voices once (179 MB) and every coach line sounds like a person, made on your Mac.',
+      'Fitness: training levels from endurance to sprint, and power skills on the Allen and Coggan standards. Workout cards say how hard each one is for you.',
+    ],
+  },
+  {
     version: '1.5.0',
     title: 'Sign in to have everything on every device, and ride with your friends.',
     points: [
