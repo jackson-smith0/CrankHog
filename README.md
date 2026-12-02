@@ -292,7 +292,7 @@ Apple doesn't let any iPhone browser use Bluetooth devices, so the iPhone app ca
 **Strava.** Strava only lets each user connect their own API app, and since June 2026 creating one needs a **Strava subscription**.
 1. Go to [strava.com/settings/api](https://www.strava.com/settings/api) and create an app. Set **Authorization Callback Domain** to `127.0.0.1`.
 2. In CrankHog, open **Settings → Integrations**. Paste the app's Client ID and Client Secret, press **Connect**, and approve in your browser.
-3. Turn on auto-upload if you like. Rides go up as Virtual Rides and are marked as trainer rides.
+3. Auto-upload is on, so every real ride goes up when you finish it; switch it off there to upload by hand. Rides go up as Virtual Rides and are marked as trainer rides.
 
 CrankHog only uploads. It never reads your Strava data. Without a subscription, use **Strava upload** on any ride: it opens Strava's upload page and shows you the FIT file to drag in.
 

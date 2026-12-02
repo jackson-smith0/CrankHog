@@ -198,8 +198,11 @@ export const AppSettingsSchema = z.object({
   weightUnit: z.enum(['kg', 'lb']).default('lb'),
   /** Light, dark, or follow macOS. The mini-HUD stays dark so it reads over video. */
   appearance: z.enum(['system', 'light', 'dark']).default('system'),
-  /** Upload finished (non-simulated) rides automatically. */
-  autoUpload: z.object({ strava: z.boolean().default(false), intervals: z.boolean().default(false) }).default({ strava: false, intervals: false }),
+  /**
+   * Upload finished (non-simulated) rides automatically. Strava is on from the start (Ray's decision, December 2026):
+   * nothing goes until the rider connects Strava, and a rider who switched it off keeps their choice.
+   */
+  autoUpload: z.object({ strava: z.boolean().default(true), intervals: z.boolean().default(false) }).default({ strava: true, intervals: false }),
   /** Bring completed activities (runs, swims, squash, outdoor rides) in from intervals.icu. Off until the rider turns it on. */
   intervalsSync: z.object({ activities: z.boolean().default(false) }).default({ activities: false }),
   /** Mirror planned training into a CrankHog calendar in Google (src/core/calendar-mirror). Turns on when the rider signs in with Google. */
