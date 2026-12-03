@@ -18,6 +18,14 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
   {
+    version: '1.6.3',
+    title: 'Rides go to intervals.icu on their own once your key is saved.',
+    points: [
+      'Auto-upload to intervals.icu is now on. If you had a key saved, this update switched it on; to upload by hand, turn it off in Settings → Integrations → intervals.icu.',
+      'Saving an intervals.icu key turns it on, the way connecting Strava does. Completed activities is left as you set it.',
+    ],
+  },
+  {
     version: '1.6.2',
     title: 'Signing in on another device keeps your settings, and Home counts down to every race.',
     points: [
