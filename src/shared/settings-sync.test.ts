@@ -42,12 +42,12 @@ describe('joining an account', () => {
   const fresh = riderSettings(DEFAULT_SETTINGS)
 
   it("keeps this device's choice where the account only has the default", () => {
-    const mac = mergeSettings(DEFAULT_SETTINGS, { intervalsSync: { activities: true }, autoUpload: { intervals: true } })
+    const mac = mergeSettings(DEFAULT_SETTINGS, { intervalsSync: { activities: true }, autoUpload: { intervals: false } })
     const { settings, kept } = joinRiderSettings(mac, fresh)
     expect(kept).toBe(true)
     const merged = mergeSettings(DEFAULT_SETTINGS, settings)
     expect(merged.intervalsSync.activities).toBe(true)
-    expect(merged.autoUpload).toEqual({ strava: true, intervals: true })
+    expect(merged.autoUpload).toEqual({ strava: true, intervals: false })
   })
 
   it("takes the account's choice over a default here, and over a different choice here", () => {

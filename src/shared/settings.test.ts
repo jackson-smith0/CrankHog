@@ -48,10 +48,10 @@ describe('speed and weight units', () => {
     expect(next.weightUnit).toBe('kg')
   })
 
-  it('uploads to Strava automatically from the start, and keeps a rider who switched it off', () => {
-    expect(AppSettingsSchema.parse({}).autoUpload).toEqual({ strava: true, intervals: false })
-    expect(AppSettingsSchema.parse({ autoUpload: { intervals: true } }).autoUpload).toEqual({ strava: true, intervals: true })
-    expect(AppSettingsSchema.parse({ autoUpload: { strava: false, intervals: false } }).autoUpload.strava).toBe(false)
+  it('uploads to Strava and intervals.icu automatically from the start, and keeps a rider who switched one off', () => {
+    expect(AppSettingsSchema.parse({}).autoUpload).toEqual({ strava: true, intervals: true })
+    expect(AppSettingsSchema.parse({ autoUpload: { strava: false } }).autoUpload).toEqual({ strava: false, intervals: true })
+    expect(AppSettingsSchema.parse({ autoUpload: { strava: true, intervals: false } }).autoUpload).toEqual({ strava: true, intervals: false })
   })
 
   it('still gives a brand new install the imperial default, with nothing stored', () => {

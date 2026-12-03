@@ -71,3 +71,21 @@ describe('recovering a crashed ride', () => {
     expect(await recoverRide('r-blip')).toBeNull()
   })
 })
+
+describe('uploading a saved ride', () => {
+  it('queues it for intervals.icu only once a key is saved there, though auto-upload is on from the start', async () => {
+    expect(settingsStore.getState().autoUpload.intervals).toBe(true)
+    await crashedSpeedRide('r-no-key', 120)
+    expect((await recoverRide('r-no-key'))!.uploads).toEqual([])
+
+    const shim = window.crankhog
+    const invoke: typeof shim.invoke = (channel, req) => (channel === 'intervals.status' ? Promise.resolve({ configured: true }) : shim.invoke(channel, req)) as never
+    window.crankhog = { ...shim, invoke }
+    await crashedSpeedRide('r-key', 120)
+    expect((await recoverRide('r-key'))!.uploads).toEqual(['intervals'])
+
+    settingsStore.setState({ autoUpload: { strava: true, intervals: false } })
+    await crashedSpeedRide('r-off', 120)
+    expect((await recoverRide('r-off'))!.uploads).toEqual([])
+  })
+})

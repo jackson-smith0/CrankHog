@@ -199,10 +199,11 @@ export const AppSettingsSchema = z.object({
   /** Light, dark, or follow macOS. The mini-HUD stays dark so it reads over video. */
   appearance: z.enum(['system', 'light', 'dark']).default('system'),
   /**
-   * Upload finished (non-simulated) rides automatically. Strava is on from the start (Ray's decision, December 2026):
-   * nothing goes until the rider connects Strava, and a rider who switched it off keeps their choice.
+   * Upload finished (non-simulated) rides automatically. Both are on from the start (Ray's decisions, December 2026):
+   * nothing goes until the rider connects Strava or saves an intervals.icu key, and a rider who switched one off keeps
+   * their choice.
    */
-  autoUpload: z.object({ strava: z.boolean().default(true), intervals: z.boolean().default(false) }).default({ strava: true, intervals: false }),
+  autoUpload: z.object({ strava: z.boolean().default(true), intervals: z.boolean().default(true) }).default({ strava: true, intervals: true }),
   /** Bring completed activities (runs, swims, squash, outdoor rides) in from intervals.icu. Off until the rider turns it on. */
   intervalsSync: z.object({ activities: z.boolean().default(false) }).default({ activities: false }),
   /** Mirror planned training into a CrankHog calendar in Google (src/core/calendar-mirror). Turns on when the rider signs in with Google. */
@@ -220,6 +221,8 @@ export const AppSettingsSchema = z.object({
     .default({ text: DEFAULT_RIDE_DESCRIPTION, stats: [...DEFAULT_DESCRIPTION_STATS] }),
   /** The version whose What's new the rider last saw: null on a new install, and in versions before What's new existed. */
   whatsNewSeen: z.string().max(40).nullable().default(null),
+  /** One-time changes an update has already made to this device's settings, by id (src/renderer/src/stores/settings-upgrades.ts). */
+  upgrades: z.array(z.string().max(80)).max(100).default([]),
   trainer: TrainerPrefsSchema.default(TrainerPrefsSchema.parse({})),
   coach: CoachPrefsSchema.default(CoachPrefsSchema.parse({})),
   fueling: FuelingPrefsSchema.default(FuelingPrefsSchema.parse({})),

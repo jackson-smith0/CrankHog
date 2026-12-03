@@ -14,6 +14,8 @@ export function registerIntegrationHandlers(deps: {
   exportDir: () => string
   /** A new Strava connection: rides upload automatically from then on (the rider can turn it off). */
   onStravaConnected?: () => void
+  /** An intervals.icu key saved: rides upload there automatically from then on (the rider can turn it off). */
+  onIntervalsConfigured?: () => void
   /** Strava refused the refresh token: fetch the newest tokens from the cloud (another Mac may have rotated them). */
   onStravaRefreshRefused?: () => Promise<void>
 }): UploadOutbox {
@@ -62,6 +64,7 @@ export function registerIntegrationHandlers(deps: {
   handle('intervals.status', () => intervals.status())
   handle('intervals.configure', ({ apiKey, athleteId }) => {
     intervals.configure({ apiKey, athleteId: athleteId || '0' })
+    deps.onIntervalsConfigured?.()
     return { ok: true }
   })
   handle('intervals.planned', async ({ oldest, newest }) => ({ events: await intervals.plannedWorkouts(oldest, newest) }))

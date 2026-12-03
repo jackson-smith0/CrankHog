@@ -247,16 +247,16 @@ describe('cloud data sync between two devices', () => {
     await phone.sync.pass()
     expect(cloud.records.get(recordId('settings', 'rider'))?.data).toEqual(expect.objectContaining({ intervalsSync: { activities: false } }))
     // the Mac's choices are older than cloud sync, so nothing says when they were made
-    mac.settings = mergeSettings(mac.settings, { intervalsSync: { activities: true }, autoUpload: { intervals: true }, coach: { personaId: 'dj-khaled' } })
+    mac.settings = mergeSettings(mac.settings, { intervalsSync: { activities: true }, autoUpload: { strava: false }, coach: { personaId: 'dj-khaled' } })
     mac.clock = 2_000_000
     await mac.sync.pass()
     expect(mac.settings.intervalsSync.activities).toBe(true)
-    expect(mac.settings.autoUpload.intervals).toBe(true)
+    expect(mac.settings.autoUpload.strava).toBe(false)
     expect(mac.settings.coach.personaId).toBe('dj-khaled')
     // and the phone gets them
     await phone.sync.pass()
     expect(phone.settings.intervalsSync.activities).toBe(true)
-    expect(phone.settings.autoUpload.intervals).toBe(true)
+    expect(phone.settings.autoUpload.strava).toBe(false)
     expect(phone.settings.coach.personaId).toBe('dj-khaled')
     // settled: nothing more goes either way
     expect((await mac.sync.pass()).pushed).toBe(0)

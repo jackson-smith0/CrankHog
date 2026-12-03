@@ -18,6 +18,7 @@ export const SETTINGS_SYNC: Record<keyof AppSettings, Where> = {
   fan: 'device',
   updates: 'device',
   whatsNewSeen: 'device',
+  upgrades: 'device',
   rideSnapshots: 'device',
   // The Claude add-on is installed per Mac; two Macs mirroring one Google calendar would race.
   claude: 'device',
