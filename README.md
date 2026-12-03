@@ -19,7 +19,7 @@ It's a data-obsessed indoor cycling trainer for macOS, and [for your phone or an
 
 ## A quick tour
 
-**Home is a velodrome.** Every ride this week puts a rider on the boards (with your face, if you add a photo), and harder rides lap faster. Your coach stands in the infield with a megaphone, yelling at you to get on the bike. Haven't ridden yet this week? Another coach is already doing laps, and yours will make sure you hear about it. Under the headline: a workout picked for how tired you are, and a countdown to your next race.
+**Home is a velodrome.** Every ride this week puts a rider on the boards (with your face, if you add a photo), and harder rides lap faster. Your coach stands in the infield with a megaphone, yelling at you to get on the bike. Haven't ridden yet this week? Another coach is already doing laps, and yours will make sure you hear about it. Under the headline: a workout picked for how tired you are, and a countdown to every race ahead, nearest first.
 
 **Pick a ride and go.** One big button, four choices, no forty-tab dashboard to decode before your warm-up.
 
@@ -30,9 +30,11 @@ It's a data-obsessed indoor cycling trainer for macOS, and [for your phone or an
 
 <p align="center"><img src="docs/screenshots/workout.png" alt="A workout mid-ride: the coach bikes next to you on the ride-along, the big interval, target and power numbers, and the workout chart filling in as you go" width="900"></p>
 
-**Your coach rides with you.** They pace at your target. Ease off and they ride away and tell you about it. Push and you drop them, which is the best feeling in indoor cycling.
+**Your coach rides with you.** Beside you, at your average power, or at the workout's target. Race them at the target and easing off lets them ride away, and they tell you about it. Push and you drop them, which is the best feeling in indoor cycling.
 
 <p align="center"><img src="docs/screenshots/ride-along.png" alt="The ride-along: the Drill Sergeant on a little bike next to you, saying 'Halfway and on target! Outstanding! Don't let it go to your head!'" width="900"></p>
+
+**Or ride the road in 3D.** The ride panel opens on a 3D road with you on it, seen from behind. Your rider pedals at your cadence, stands on the climbs and leans into the bends, and your coach rides with you, wearing their own face if they have a photo head. Aerial photos, buildings, woods, moving water and real bridges, on hills pressed to the road's own profile, so the slope you see is the grade on screen. Press `F` and it fills the window, with your numbers along the bottom. Journeys off? The ride still goes along a famous road picked at random, just for the view.
 
 **Twenty-seven coaches, five spice levels, three kinds of language.** From a calm Zen master to a drill sergeant, a screaming thing that lives under your trainer, an angry goose and a LinkedIn guy, plus a run of famous voices doing their best impressions. They're mean on purpose. Or make your own: a name, a photo and a personality, and your AI writes their lines. Profanity goes from Clean to Mild to Unhinged. Unhinged means it.
 
@@ -93,10 +95,17 @@ It's a data-obsessed indoor cycling trainer for macOS, and [for your phone or an
   - One command per second with deadbands, and targets sent a second early to hide trainer lag.
   - Everything is re-applied after a reconnect.
 - **Spin-down calibration.** **Calibrate trainer** on the trainer's card in **Devices** walks you through it: speed up to the speed your trainer asks for, stop pedalling, and let it measure the coast-down. For FTMS trainers that support it. If your trainer asks for one, CrankHog tells you.
+- **The 3D road.** The panel on the ride screen opens on **3D**, with **Map** and the **2D ride-along** beside it.
+  - You ride the road seen from behind: your rider pedals at your cadence, stands on climbs and leans into the bends. Drag to look around and scroll to zoom; the camera swings back on its own.
+  - Your coach rides beside you, at your average power, or at the workout's target, where pushing harder drops them (**Settings → Coach → Where the coach rides**). Coaches with photo heads wear their own face.
+  - The world has aerial photos (a satellite mosaic everywhere, and sharper photos from national and regional mapping services where they publish them), buildings, woods, moving water and real bridges: a deck on piers, towers and cables, or an arch. The hills are pressed to the road's own profile, so the slope you see is the grade on screen.
+  - **Full window.** Press `F`, or the expand button, and the map or 3D view fills the window, with a cockpit of numbers along the bottom, the interval you're in, the road ahead, and mute, lap, pause and finish. **Settings → Full-window view** chooses the numbers, and whether a ride starts the way the last one ended.
+  - **With Journeys off**, a free ride or workout goes along a famous road picked at random, just for the view. Nothing of it is kept: no journey progress, no GPS in the ride's file, no journey on Strava, and speed and distance are worked out on a flat road as before. **No map** under **Settings → Journeys → Unless I pick** keeps the map off.
+  - It rests while CrankHog is minimized or hidden, and draws at half speed while another app is in front. The ride keeps going.
 - **Journeys** (Settings → Journeys, off by default).
   - **Where to?** on the ride screen: a random famous start, a particular one, the journey you're on, a new grand journey, or any GPX you imported.
   - Distance comes from your power, weight and bike through the same physics as route rides. Real terrain slows you on the climbs; flat is watts to distance only. No power, no progress.
-  - A map on the ride screen, sharing a panel with the ride-along: tabs switch between your coach on the road, the map, and the map in 3D, where the camera rides up the climb behind you. It shows today's trail, the whole journey, the road coloured by grade, and the next town ("Lyon in 41 km"). The map is OpenFreeMap with hill shading and terrain from the AWS Terrain Tiles, so those services see which part of the world is on screen. Your own imported routes stay off it unless you say otherwise, and **Real map: Off** draws the road on its own, with nothing downloaded. Offline, it falls back to the drawn road.
+  - On the 3D road and the **Map** tab: today's trail, the whole journey, the road coloured by grade, and the next town ("Lyon in 41 km"). The map is OpenFreeMap with hill shading and terrain from the AWS Terrain Tiles, and the 3D view adds the aerial photos, so those services see your IP address and which part of the world is on screen (the road you're riding, not where you are). Your own imported routes stay off it unless you say otherwise, and **Real map: Off** draws the road on its own, with nothing downloaded. Offline, it falls back to the drawn road.
   - The FIT file gets the road as GPS, so Strava draws the map. It stays a virtual ride, so you can't take anyone's real-world KOM. The title and description say where you went ("Paris → Rome, day 9: 38.4 km today, 312 of 1421 km"). You can turn the map off.
   - Multi-day journeys keep their progress, celebrate halfway and the finish, and end with a card showing the whole road. Simulated rides never move them.
 - **Workouts.**
@@ -117,6 +126,7 @@ It's a data-obsessed indoor cycling trainer for macOS, and [for your phone or an
   - **Steady:** the recorded pace.
   - **Challenge:** race a ghost of a previous ride.
 - **Uphill/downhill scaling** (default 100 % / 50 %, with a 20 % limit) changes only how a climb feels. Speed always uses the true grade.
+- **Ride with others** (beta, Mac app). Turn it on in **Settings → Ride with others** and ride shared tracks with riders of other indoor cycling apps over [OpenBikeNet](https://github.com/OpenBikeNet), an open network. **Routes → Shared tracks** has a 250 m velodrome and Herne Hill in both directions, and shows who's on each one right now. During the ride, **On the track** lists everyone, ahead first, with their app, the gap, their speed and their watts. You pick the name others see, and whether to share power and cadence (on to start with) and heart rate (off). The server is the public openbikenet.cloud unless you name your own. Off until you turn it on, and nothing is sent while it's off.
 
 **Seeing everything**
 - **HUD tiles.** Over 40 metrics in tiles you arrange and save per view, with presets:
@@ -165,7 +175,7 @@ It's a data-obsessed indoor cycling trainer for macOS, and [for your phone or an
   - parodies of famous voices: **Bibi**, **The Donald**, **Hillary**, **Barack**, **Charlie Kirk**, **Elizabeth Holmes**, **Iron Mike**, **Eric Andre** and **DJ Khaled**.
   - The iPhone app leaves out the parodies of real people, Shrek and Slender Man.
 - **Your own coach.** Give them a name, a photo, a description of who they are and, if you like, lines of your own for the moments you pick. With an AI provider on, the AI writes their ride lines from the description and plays them in the coach chat. A master prompt of up to 8,000 characters tells them what to always keep in mind in chats, debriefs and the fitness overview: your race, your injuries, your week, how you like to be coached. **Notes for every coach** in Settings does the same whoever you pick. The same one rule applies.
-- **The ride-along.** Your coach bikes next to you on a little road on the ride screen, pacing at your target. Ease off and they ride away; push and you drop them. Their lines pop up in a speech bubble. Fold it to a strip, or turn it off.
+- **The ride-along.** Your coach bikes with you on a little road on the ride screen: beside you, at your average power, or at your target, where easing off lets them ride away and pushing drops them. Their lines pop up in a speech bubble. Fold it to a strip, or turn it off.
 - **Caricatures for Bibi and The Donald.** A photo bobblehead on a little bike rides along and talks.
   - Bibi switches between three public photos, The Donald between four. The Donald's long red tie streams in the wind.
   - The head wiggles and the jaw flaps in time with the voice.
@@ -185,14 +195,18 @@ It's a data-obsessed indoor cycling trainer for macOS, and [for your phone or an
 - **The Calendar** (its own page in the sidebar). The whole month: today highlighted, past days greyed, done workouts green and missed ones red.
   - **Moving and planning:** click a day to pick a bike workout, run or swim for it from the same tabs and filters as the Workouts page, drag a planned workout to another day, or bring in what's planned on your intervals.icu calendar.
   - **Google Calendar:** sign in with Google and your planned training shows up as all-day events in a calendar named CrankHog. Move or remove a workout here and Google follows within seconds.
-  - **Events and days off:** click a day to mark an event (A, B or C) or a rest, sick or travel day. Plans skip days off and stop before their event, and Home counts down to your next A event.
+  - **Events and days off:** click a day to mark an event (A, B or C) or a rest, sick or travel day. Plans skip days off and stop before their event, and Home counts down to every race ahead, nearest first, always including your next A race.
   - **Other sports:** runs, swims, squash and strength sessions show up too: from your Garmin's FIT files, from intervals.icu, or logged by hand. Squash, the gym and other sports that aren't a run or a swim keep their full time from a FIT file: only the watch's own pauses count as stopped. Importing a file again re-reads it. Each has a load on the same scale as ride TSS (hrTSS from heart rate, intervals.icu's load, or how hard you say it was).
   - **Planning any sport:** click a day to plan a run, a swim or a squash game, or import planned sessions as text files named `YYYY-MM-DD_Name.txt`. The format is in [docs/WORKOUT-FORMAT.md](docs/WORKOUT-FORMAT.md) and the in-app **Format guide**. A planned session turns green when an activity of its sport lands on its day.
   - **Beside each week:** planned against done time, load and sessions, split into Ride, Run, Swim and Other, with fitness, fatigue and form at the week's end, projected from your plan for the weeks ahead. Fitness counts every sport; the power curve and FTP stay rides only.
 - **Ride detail:** power, cadence, HR, speed and W′ balance charts, laps, time in zones, RPE and notes, and an AI debrief.
 - **Fitness:** the PMC (fitness, fatigue, form), weekly load, the power curve against your 90-day best, and FTP history.
+- **Training levels and power skills** (contributed by [Jackson Smith](https://github.com/jackson-smith0)).
+  - **Training levels:** a level from 1 to 10 in each of endurance, tempo, sweet spot, threshold, VO2 max, anaerobic and sprint, worked out from your rides. A ride harder than your level raises it; missing a planned workout by more than a level takes a little off; two weeks without a ride near a level lets it slip. When your FTP changes, your levels are rescaled to it.
+  - **Workout cards** show each workout's level and how it sits with yours: Easy, Doable, Just right, Hard, Very hard or Too hard for now. After a ride, the saved ride says what it did to your levels.
+  - **Power skills:** your best W/kg over 12 durations from 15 seconds to an hour, the last 8 weeks against all time, ranked on the Allen and Coggan power profile. **Settings → Athlete & FTP → Power standards** picks the women's or men's table. They need your weight.
 - **Fitness overview.** A plain-English read of those numbers: where your fitness is, the six-week trend, and whether your FTP needs a test. With AI on, your coach writes it, and **Ask the coach** takes it straight into the chat for questions.
-- **Home.** The velodrome of this week's rides (or a rival coach doing laps while you don't), your coach shouting from the infield, a suggested workout, your FTP with a retest nudge, form, this week, your latest ride, and achievements and streaks.
+- **Home.** The velodrome of this week's rides (or a rival coach doing laps while you don't), your coach shouting from the infield, a suggested workout, a countdown to every race ahead (the three nearest, always with your next A race), your FTP with a retest nudge, form, your training levels and power skills, this week, your latest ride, and achievements and streaks.
 - **You.** Add your name and a photo in **Settings → Athlete & FTP** and your own face rides the ride-along bike and laps the velodrome.
 - **FIT files:**
   - every ride is saved as a FIT file in `~/Documents/CrankHog/Rides`;
@@ -262,7 +276,7 @@ Apple doesn't let any iPhone browser use Bluetooth devices, so the iPhone app ca
 **Good to know**
 
 - The phone app keeps its rides in that phone's browser, separate from the Mac app. Sign in to your account (**Settings → Account**) on both and they sync; or use **Settings → Data & backup** to move a backup zip between them.
-- AI coaching, Google Calendar and Strava upload need the Mac app, because they keep their keys and tokens on the Mac. On the phone, the coaches use their built-in lines, and a plan document comes in through the template.
+- AI coaching, Google Calendar, Strava upload and intervals.icu need the Mac app, because they keep their keys and tokens on the Mac. So do natural voices and Ride with others. On the phone, the coaches use their built-in lines, and a plan document comes in through the template.
 - It updates itself: the next time it opens online, it loads the latest version.
 
 ## First ride
@@ -285,6 +299,7 @@ Apple doesn't let any iPhone browser use Bluetooth devices, so the iPhone app ca
 | `E` | Extend this interval by 30 s |
 | `M` | Cycle trainer mode |
 | `C` | Mute the coach |
+| `F` | Fill the window with the map or 3D view, and back (`Esc` also leaves) |
 | `N` / `Shift+N` / `P` | Next / previous track, play / pause music |
 
 ## Connecting services (all optional)
@@ -331,11 +346,11 @@ Keys are encrypted with your macOS Keychain and never reach the app's UI process
 
 ## Your data
 
-**Your account (optional).** Sign in under **Settings → Account** with your email and a 6-digit code (no password, no approval) and everything CrankHog keeps goes to your own account, and onto every Mac, iPhone or browser you sign in on: rides and their recordings, workouts, plans, the calendar, settings, and on a Mac your keys and tokens (encrypted in Supabase Vault) and the files in `~/Documents/CrankHog`. CrankHog works exactly the same signed out, offline or signed in; a device that signs out keeps everything.
+**Your account (optional).** Sign in under **Settings → Account** with your email and a 6-digit code (no password, no approval) and everything CrankHog keeps goes to your own account, and onto every Mac, iPhone or browser you sign in on: rides and their recordings, workouts, plans, the calendar, settings, and on a Mac your keys and tokens (encrypted in Supabase Vault) and the files in `~/Documents/CrankHog`. CrankHog works exactly the same signed out, offline or signed in; a device that signs out keeps everything. Signing in on another device keeps the settings you chose on each: a setting you changed beats a default, and where two devices chose differently, the account's copy wins.
 
 **Community (with an account).** The **Community** page adds friends, by email or friend code, and a feed of each other's rides with kudos and comments. It also has friends leaderboards for the week and month, and three monthly challenges: 500 km, 20 hours and Everest. Friends can open your rides and see them the way you do in History: every number, the charts, the laps and zones, and your notes. **Settings → Community** chooses what goes (the whole ride, charts, heart rate, FTP and weight, notes); simulated rides never show. How it works and what it costs to host: [docs/CLOUD.md](docs/CLOUD.md).
 
-Without an account, everything stays on this Mac. Rides live in the app's database, plus a FIT file per ride in `~/Documents/CrankHog/Rides`; you can change that folder, for example to one in iCloud Drive for free sync. **Settings → Data & backup** saves or restores a full backup zip, or scans the FIT folder to rebuild your history on a new Mac. Nothing leaves the machine unless you sign in to your account, connect Strava, intervals.icu or Google Calendar, turn on an AI provider, let Claude use CrankHog, ride a journey on the real map (which fetches map tiles for the place on screen), download the natural voices (from Hugging Face and jsDelivr; nothing of yours goes with the request), or send a bug report. Google Calendar gets only the name, day and description of each planned session. Your AI provider gets what's listed under [What the AI sees](#connecting-services-all-optional), and never your name or anything from Strava. The update check asks GitHub for the newest release and sends no data of yours.
+Without an account, everything stays on this Mac. Rides live in the app's database, plus a FIT file per ride in `~/Documents/CrankHog/Rides`; you can change that folder, for example to one in iCloud Drive for free sync. **Settings → Data & backup** saves or restores a full backup zip, or scans the FIT folder to rebuild your history on a new Mac. Nothing leaves the machine unless you sign in to your account, connect Strava, intervals.icu or Google Calendar, turn on an AI provider, let Claude use CrankHog, ride with the map or the 3D road (which fetch map tiles and aerial photos for the road on screen, not where you are; **No map** under **Settings → Journeys** turns them off with Journeys off), ride with others (your chosen name, your place on the track and the numbers you choose to share, to the OpenBikeNet server), download the natural voices (from Hugging Face and jsDelivr; nothing of yours goes with the request), or send a bug report. Google Calendar gets only the name, day and description of each planned session. Your AI provider gets what's listed under [What the AI sees](#connecting-services-all-optional), and never your name or anything from Strava. The update check asks GitHub for the newest release and sends no data of yours.
 
 ## Reporting a bug
 
@@ -400,7 +415,8 @@ The first signed build is a new code identity, so macOS asks once more for Bluet
   - windows and the Bluetooth device chooser;
   - the crash-safe ride journal and files;
   - secrets (macOS Keychain via `safeStorage`);
-  - Strava and intervals.icu, AI, music, and the phone remote.
+  - Strava and intervals.icu, AI, music, and the phone remote;
+  - cloud sync of keys, tokens and files, the Claude add-on's socket, the natural voice engine, and the Ride with others connection.
 - `src/preload`: a small bridge that exposes `window.crankhog` (typed `invoke` / `on`) for allowlisted channels only.
 - `src/renderer`: the React UI and the ride engine. Web Bluetooth lives here.
 - `src/shared`: the zod-validated IPC contract that everything above agrees on.
@@ -419,7 +435,7 @@ CrankHog looks like a velodrome: Stayer Blue, midnight boards, four painted line
 
 [MIT](LICENSE). CI checks every shipped dependency for MIT compatibility. Garmin's FIT SDK is used only in the test suite, as a reference decoder, because its license forbids redistribution. The built-in workouts and every coaching line are original.
 
-The journey roads in [`src/renderer/src/journeys/data`](src/renderer/src/journeys/data/LICENSE.md) are © OpenStreetMap contributors under the Open Database License, routed with BRouter, with NASA SRTM elevation (public domain). The journey map is drawn with MapLibre GL JS from [OpenFreeMap](https://openfreemap.org) tiles (© OpenMapTiles, data © OpenStreetMap contributors), with terrain from the [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) open dataset (Mapzen; [sources](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)).
+The journey roads in [`src/renderer/src/journeys/data`](src/renderer/src/journeys/data/LICENSE.md) are © OpenStreetMap contributors under the Open Database License, routed with BRouter, with NASA SRTM elevation (public domain). The journey map is drawn with MapLibre GL JS from [OpenFreeMap](https://openfreemap.org) tiles (© OpenMapTiles, data © OpenStreetMap contributors), with terrain from the [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) open dataset (Mapzen; [sources](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)). The 3D view's aerial photos are [EOxCloudless](https://cloudless.eox.at) 2016 by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016, CC BY 4.0), and, where they publish them openly, national and regional mapping services' own photos, each credited on the map and listed with its licence in [`src/shared/map-tiles.ts`](src/shared/map-tiles.ts).
 
 The natural coach voices are [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0), run with ONNX Runtime (MIT), which ships in the app with its [licence and third-party notices](licenses/onnxruntime). CrankHog's text handling for them (numbers, phoneme fix-ups) is adapted from [kokoro-js](https://github.com/hexgrad/kokoro/tree/main/kokoro.js) (hexgrad, Apache-2.0). They need eSpeak NG to turn words into sounds; it is GPL-3, so CrankHog never ships it: it is downloaded with the voices, from npm's `phonemizer` package, when you ask for them.
 
