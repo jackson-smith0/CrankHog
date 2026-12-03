@@ -8,6 +8,8 @@
 // The preload script only forwards channel names listed in ./channels.ts, and
 // a unit test keeps that list identical to the keys of `invoke`.
 import { z } from 'zod'
+import { hasBlockedWords } from '@core/community/filter'
+import { REPORT_NOTE_MAX } from '@core/community/safety'
 import { AppSettingsPatchSchema, AppSettingsSchema, DeviceRoleSchema, type AppSettings } from '../settings'
 import { RideCommandSchema, type LiveBroadcast, type RideCommand } from '../live'
 
@@ -242,10 +244,26 @@ export const CommunityOpSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('ride'), activityId: Uuid }),
   z.object({ op: z.literal('rideStreams'), activityId: Uuid }),
   z.object({ op: z.literal('kudos'), activityId: Uuid, on: z.boolean() }),
-  z.object({ op: z.literal('comment'), activityId: Uuid, body: z.string().trim().min(1).max(500) }),
+  z.object({
+    op: z.literal('comment'),
+    activityId: Uuid,
+    body: z.string().trim().min(1).max(500).refine((b) => !hasBlockedWords(b), 'Community doesn’t allow one of the words in that comment.'),
+  }),
   z.object({ op: z.literal('deleteComment'), id: Uuid }),
   z.object({ op: z.literal('entries'), challengeIds: z.array(ChallengeId).max(20) }),
   z.object({ op: z.literal('join'), challengeId: ChallengeId, on: z.boolean() }),
+  // reporting and blocking (core/community/safety.ts)
+  z.object({
+    op: z.literal('report'),
+    kind: z.enum(['ride', 'comment', 'rider']),
+    targetId: Uuid,
+    reason: z.enum(['offensive', 'harassment', 'sexual', 'spam', 'other']),
+    note: z.string().trim().max(REPORT_NOTE_MAX).nullable(),
+  }),
+  z.object({ op: z.literal('block'), other: Uuid }),
+  z.object({ op: z.literal('unblock'), other: Uuid }),
+  z.object({ op: z.literal('blocks') }),
+  z.object({ op: z.literal('agreeToTerms'), version: z.string().min(1).max(20) }),
 ])
 export type CommunityOp = z.infer<typeof CommunityOpSchema>
 

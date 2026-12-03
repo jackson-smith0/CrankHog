@@ -4,8 +4,9 @@ import { useNow } from '../../ui/useNow'
 import { MessageCircle, ThumbsUp, Trash2 } from 'lucide-react'
 import { activityWkg, type FeedActivity } from '@core/community/activity'
 import { timeAgo, type Rider } from '@core/community/boards'
+import { hasBlockedWords } from '@core/community/filter'
 import { formatElevation, formatLongDistance, distanceUnit } from '@core/units'
-import type { Comment, Feed, Kudos } from '@cloud/community'
+import { COMMENT_REFUSED, type Comment, type Feed, type Kudos } from '@cloud/community'
 import { community } from '../../community/client'
 import { namesOf } from '../../community/riders'
 import { useCommunity } from '../../community/runtime'
@@ -14,6 +15,7 @@ import { Button } from '../../ui/Button'
 import { Input } from '../../ui/form'
 import { formatDurationShort } from '../../ui/format'
 import { cn } from '../../ui/cn'
+import { ReportCommentButton, SafetyMenu } from './safety'
 import { Empty, PowerSpark, RiderFace } from './shared'
 
 const unknown = (userId: string): Rider => ({ userId, name: 'A friend', photo: null, ftpW: null, weightKg: null })
@@ -36,6 +38,7 @@ function ActivityCard({
   onKudos,
   onComment,
   onDeleteComment,
+  onHide,
 }: {
   a: FeedActivity
   names: Map<string, Rider>
@@ -45,6 +48,8 @@ function ActivityCard({
   onKudos: (on: boolean) => void
   onComment: (body: string) => Promise<void>
   onDeleteComment: (id: string) => void
+  /** After a report or a block: take the ride, a comment, or everything of a rider's off the feed. */
+  onHide: (what: { activityId?: string; commentId?: string; userId?: string }) => void
 }) {
   const units = useSettings((s) => s.units)
   const now = useNow()
@@ -54,25 +59,43 @@ function ActivityCard({
   const [open, setOpen] = useState(comments.length > 0)
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
+  const [said, setSaid] = useState<string | null>(null)
   const wkg = activityWkg(a)
   const send = async () => {
     if (!draft.trim()) return
+    if (hasBlockedWords(draft)) {
+      setSaid(COMMENT_REFUSED)
+      return
+    }
     setBusy(true)
+    setSaid(null)
     try {
       await onComment(draft.trim())
       setDraft('')
+    } catch (e) {
+      setSaid(e instanceof Error ? e.message : String(e))
     } finally {
       setBusy(false)
     }
   }
+  const riderRef = { userId: a.userId, name: rider.name }
   return (
     <article className="rounded-2xl border border-line bg-panel p-4 md:p-5" data-testid="feed-card">
       <header className="flex items-center gap-3">
         <RiderFace rider={rider} />
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-semibold">{mine ? 'You' : rider.name}</div>
           <div className="text-xs text-ink-faint">{timeAgo(a.startedAt, now)}</div>
         </div>
+        {!mine && (
+          <SafetyMenu
+            rider={riderRef}
+            activityId={a.id}
+            onReported={(kind) => kind === 'ride' && onHide({ activityId: a.id })}
+            onBlocked={() => onHide({ userId: a.userId })}
+            className="-mr-1 shrink-0"
+          />
+        )}
       </header>
       <h3 className="mt-3 font-display text-xl font-bold">
         {mine ? (
@@ -116,6 +139,13 @@ function ActivityCard({
               <div className="min-w-0 flex-1 rounded-xl bg-panel-2 px-3 py-2">
                 <span className="font-semibold">{c.userId === me ? 'You' : (names.get(c.userId)?.name ?? 'A friend')}</span> {c.body}
               </div>
+              {c.userId !== me && (
+                <ReportCommentButton
+                  commentId={c.id}
+                  rider={{ userId: c.userId, name: names.get(c.userId)?.name ?? 'A friend' }}
+                  onDone={(blocked) => onHide(blocked ? { userId: c.userId } : { commentId: c.id })}
+                />
+              )}
               {(c.userId === me || mine) && (
                 <button type="button" onClick={() => onDeleteComment(c.id)} className="p-1 text-ink-faint hover:text-bad" aria-label="Delete comment">
                   <Trash2 className="size-3.5" />
@@ -135,6 +165,11 @@ function ActivityCard({
               Post
             </Button>
           </div>
+          {said && (
+            <p className="text-xs text-bad" role="alert" data-testid="comment-refused">
+              {said}
+            </p>
+          )}
         </div>
       )}
     </article>
@@ -197,6 +232,17 @@ export function FeedTab({ onFindFriends }: { onFindFriends: () => void }) {
     setFeed((f) => (f ? { ...f, comments: f.comments.filter((c) => c.id !== id) } : f))
     await community.deleteComment(id).catch(() => void load())
   }
+  // the cloud holds them back now too; this only spares a reload
+  const hide = ({ activityId, commentId, userId }: { activityId?: string; commentId?: string; userId?: string }) =>
+    setFeed((f) =>
+      f
+        ? {
+            activities: f.activities.filter((x) => x.id !== activityId && x.userId !== userId),
+            kudos: f.kudos.filter((k) => k.userId !== userId),
+            comments: f.comments.filter((c) => c.id !== commentId && c.userId !== userId),
+          }
+        : f,
+    )
 
   if (error) return <Empty title="Couldn't load the feed">{error}</Empty>
   if (!feed) return <div className="py-10 text-center text-sm text-ink-dim">Loading the feed…</div>
@@ -222,6 +268,7 @@ export function FeedTab({ onFindFriends }: { onFindFriends: () => void }) {
           onKudos={(on) => void kudos(a, on)}
           onComment={(body) => comment(a, body)}
           onDeleteComment={(id) => void deleteComment(id)}
+          onHide={hide}
         />
       ))}
       {more && feed.activities.length > 0 && (

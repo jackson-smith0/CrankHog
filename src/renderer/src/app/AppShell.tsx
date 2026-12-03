@@ -8,6 +8,7 @@ import { RecoveryBanner } from '../features/ride/RecoveryBanner'
 import { ReportBugDialog, ReportBugLink } from '../features/support/ReportBugDialog'
 import { BikeFundLink } from '../features/support/BikeFund'
 import { AccountLink } from '../features/account/AccountButton'
+import { TermsPrompt } from '../features/community/TermsPrompt'
 import { UpdateReadyLink } from '../features/updates/UpdatesField'
 import { WhatsNewDialog } from '../features/whats-new/WhatsNewDialog'
 import { useGlobalHotkeys } from './hotkeys'
@@ -69,6 +70,7 @@ export function AppShell() {
       <ToastHost />
       <ReportBugDialog />
       <WhatsNewDialog />
+      <TermsPrompt />
     </div>
   )
 }

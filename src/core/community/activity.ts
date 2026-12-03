@@ -1,6 +1,7 @@
 // A ride as friends see it: a summary and a little power chart for the feed,
 // and (unless the rider turned it off, share.ts) the full ride page behind it.
 import type { RideSummary } from '../ride/types'
+import { cleanText } from './filter'
 import { DEFAULT_SHARE, sharedRide, type SharedRide, type SharePrefs } from './share'
 
 /** What this device sends for one of its rides. */
@@ -86,7 +87,7 @@ export function activityFromRide(ride: RideSummary, trace: number[] | null, pref
   return {
     rideId: ride.id,
     startedAt: ride.startedAt,
-    name: (ride.name || 'Ride').slice(0, 120),
+    name: cleanText((ride.name || 'Ride').slice(0, 120)),
     kind: ride.kind,
     movingS: Math.round(ride.movingS),
     distanceM: Math.max(0, Math.round(ride.distanceM ?? 0)),

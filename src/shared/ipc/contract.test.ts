@@ -24,6 +24,24 @@ describe('IPC contract', () => {
     expect(set({ watch: 'velodrome-250', rider })).toBe(false)
   })
 
+  it('takes reports, blocks and the terms, and refuses a comment with a word Community doesn’t allow', () => {
+    const op = (req: unknown) => invoke.community.req.safeParse(req).success
+    const id = '7d2c1f4e-8a3b-4c5d-9e6f-0a1b2c3d4e5f'
+    expect(op({ op: 'report', kind: 'comment', targetId: id, reason: 'harassment', note: null })).toBe(true)
+    expect(op({ op: 'report', kind: 'ride', targetId: id, reason: 'other', note: 'x'.repeat(500) })).toBe(true)
+    expect(op({ op: 'report', kind: 'ride', targetId: id, reason: 'other', note: 'x'.repeat(501) })).toBe(false)
+    expect(op({ op: 'report', kind: 'profile', targetId: id, reason: 'spam', note: null })).toBe(false)
+    expect(op({ op: 'report', kind: 'rider', targetId: 'not-a-uuid', reason: 'spam', note: null })).toBe(false)
+    expect(op({ op: 'report', kind: 'rider', targetId: id, reason: 'boring', note: null })).toBe(false)
+    expect(op({ op: 'block', other: id })).toBe(true)
+    expect(op({ op: 'unblock', other: id })).toBe(true)
+    expect(op({ op: 'blocks' })).toBe(true)
+    expect(op({ op: 'agreeToTerms', version: '2026-12-02' })).toBe(true)
+    expect(op({ op: 'comment', activityId: id, body: 'Strong finish' })).toBe(true)
+    // "shit", in ROT13 like the word list
+    expect(op({ op: 'comment', activityId: id, body: `Legs felt ${'fuvg'.replace(/[a-z]/g, (c) => String.fromCharCode(((c.charCodeAt(0) - 84) % 26) + 97))}` })).toBe(false)
+  })
+
   it('rejects oversized ping payloads', () => {
     expect(invoke['app.ping'].req.safeParse({ msg: 'x'.repeat(201) }).success).toBe(false)
     expect(invoke['app.ping'].req.safeParse({ msg: 'hi' }).success).toBe(true)

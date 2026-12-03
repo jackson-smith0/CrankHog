@@ -37,5 +37,14 @@ describe('file helpers', () => {
     expect(isAllowedExternal('https://ko-fi.com/someone')).toBe(true)
     expect(isAllowedExternal('https://evil.example/')).toBe(false)
     expect(isAllowedExternal('file:///etc/passwd')).toBe(false)
+    expect(isAllowedExternal('https://crankhog.app/terms/')).toBe(true)
+  })
+
+  it('opens a mail link only to the developer', () => {
+    expect(isAllowedExternal('mailto:crankhogapp@gmail.com')).toBe(true)
+    expect(isAllowedExternal('mailto:crankhogapp@gmail.com?subject=CrankHog%20Community')).toBe(true)
+    expect(isAllowedExternal('mailto:someone@example.com')).toBe(false)
+    expect(isAllowedExternal('mailto:crankhogapp@gmail.com?subject=x&cc=someone@example.com')).toBe(false)
+    expect(isAllowedExternal('mailto:crankhogapp@gmail.com,someone@example.com')).toBe(false)
   })
 })

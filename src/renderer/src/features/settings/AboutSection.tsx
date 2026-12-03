@@ -6,6 +6,8 @@ import { Button } from '../../ui/Button'
 import { openBugReport } from '../support/open'
 import { BIKE_FUND_BLURB, hasBikeFund } from '@core/support/bike-fund'
 import { BikeFundButtons } from '../support/BikeFund'
+import { ContactEmail } from '../support/ContactEmail'
+import { PRIVACY_URL, TERMS_URL } from '@core/support/contact'
 import { Field, Section } from '../../ui/form'
 import { UpdatesField } from '../updates/UpdatesField'
 import { showWhatsNew } from '../whats-new/whats-new'
@@ -40,6 +42,21 @@ export function AboutSection() {
         <button type="button" className="pt-2 text-sm text-accent underline" onClick={() => void bridge().invoke('files.openUrl', { url: 'https://github.com/raytfitzgerald/CrankHog' })}>
           github.com/raytfitzgerald/CrankHog
         </button>
+      </Field>
+      <Field label="Contact" hint="Questions, problems, or something to report in Community.">
+        <div className="pt-2 text-sm">
+          <ContactEmail subject="CrankHog" />
+        </div>
+      </Field>
+      <Field label="Terms and privacy">
+        <div className="flex flex-wrap gap-x-4 pt-2 text-sm">
+          <button type="button" className="text-accent underline" onClick={() => void bridge().invoke('files.openUrl', { url: TERMS_URL })}>
+            Community terms
+          </button>
+          <button type="button" className="text-accent underline" onClick={() => void bridge().invoke('files.openUrl', { url: PRIVACY_URL })}>
+            Privacy
+          </button>
+        </div>
       </Field>
       <Field label="Found a bug?" hint="Opens a pre-filled GitHub issue, so it reaches the developer with the details that help.">
         <Button size="sm" onClick={openBugReport} data-testid="about-report-bug">

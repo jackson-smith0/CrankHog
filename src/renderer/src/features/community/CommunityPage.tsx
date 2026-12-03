@@ -11,7 +11,9 @@ import { BoardsTab } from './BoardsTab'
 import { ChallengesTab } from './ChallengesTab'
 import { FeedTab } from './FeedTab'
 import { FriendsTab } from './FriendsTab'
+import { SafetyDialogs } from './safety'
 import { Empty } from './shared'
+import { TermsGate } from './TermsGate'
 
 const TABS = ['feed', 'boards', 'challenges', 'friends'] as const
 type Tab = (typeof TABS)[number]
@@ -53,39 +55,42 @@ export function CommunityPage() {
   return (
     <div className="mx-auto max-w-5xl px-4 pb-12 md:px-8">
       {header}
-      <Tabs.Root value={current} onValueChange={(v) => go(v as Tab)}>
-        <Tabs.List className="-mx-4 mb-5 flex gap-1 overflow-x-auto px-4 md:mx-0 md:px-0" aria-label="Community">
-          <Tabs.Trigger value="feed" className={trigger}>
-            <Newspaper className="size-4" /> Feed
-          </Tabs.Trigger>
-          <Tabs.Trigger value="boards" className={trigger}>
-            <Medal className="size-4" /> Leaderboards
-          </Tabs.Trigger>
-          <Tabs.Trigger value="challenges" className={trigger}>
-            <Trophy className="size-4" /> Challenges
-          </Tabs.Trigger>
-          <Tabs.Trigger value="friends" className={trigger}>
-            <Users className="size-4" /> Friends
-            {incoming > 0 && (
-              <span className="rounded-full bg-accent px-1.5 text-[11px] font-semibold leading-5 text-on-accent" aria-label={`${incoming} waiting`}>
-                {incoming}
-              </span>
-            )}
-          </Tabs.Trigger>
-        </Tabs.List>
-        <Tabs.Content value="feed" className="focus:outline-none">
-          <FeedTab onFindFriends={() => go('friends')} />
-        </Tabs.Content>
-        <Tabs.Content value="boards" className="focus:outline-none">
-          <BoardsTab />
-        </Tabs.Content>
-        <Tabs.Content value="challenges" className="focus:outline-none">
-          <ChallengesTab />
-        </Tabs.Content>
-        <Tabs.Content value="friends" className="focus:outline-none">
-          <FriendsTab />
-        </Tabs.Content>
-      </Tabs.Root>
+      <TermsGate>
+        <Tabs.Root value={current} onValueChange={(v) => go(v as Tab)}>
+          <Tabs.List className="-mx-4 mb-5 flex gap-1 overflow-x-auto px-4 md:mx-0 md:px-0" aria-label="Community">
+            <Tabs.Trigger value="feed" className={trigger}>
+              <Newspaper className="size-4" /> Feed
+            </Tabs.Trigger>
+            <Tabs.Trigger value="boards" className={trigger}>
+              <Medal className="size-4" /> Leaderboards
+            </Tabs.Trigger>
+            <Tabs.Trigger value="challenges" className={trigger}>
+              <Trophy className="size-4" /> Challenges
+            </Tabs.Trigger>
+            <Tabs.Trigger value="friends" className={trigger}>
+              <Users className="size-4" /> Friends
+              {incoming > 0 && (
+                <span className="rounded-full bg-accent px-1.5 text-[11px] font-semibold leading-5 text-on-accent" aria-label={`${incoming} waiting`}>
+                  {incoming}
+                </span>
+              )}
+            </Tabs.Trigger>
+          </Tabs.List>
+          <Tabs.Content value="feed" className="focus:outline-none">
+            <FeedTab onFindFriends={() => go('friends')} />
+          </Tabs.Content>
+          <Tabs.Content value="boards" className="focus:outline-none">
+            <BoardsTab />
+          </Tabs.Content>
+          <Tabs.Content value="challenges" className="focus:outline-none">
+            <ChallengesTab />
+          </Tabs.Content>
+          <Tabs.Content value="friends" className="focus:outline-none">
+            <FriendsTab />
+          </Tabs.Content>
+        </Tabs.Root>
+        <SafetyDialogs />
+      </TermsGate>
     </div>
   )
 }

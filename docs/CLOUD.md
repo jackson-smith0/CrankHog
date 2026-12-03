@@ -15,7 +15,7 @@ Nothing local changes. The app still reads and writes its own database, works si
 
 | Piece | Where |
 |---|---|
-| Schema, row-level security, Vault functions, the new-rider email | `supabase/migrations/` |
+| Schema, row-level security, Vault functions, the new-rider and report emails | `supabase/migrations/` |
 | The only Supabase client | `src/cloud/api.ts` |
 | What to push and pull, conflicts, held deletes (pure) | `src/core/cloud/` |
 | The page's database and settings | `src/renderer/src/cloud/` |
@@ -49,7 +49,46 @@ What friends get is each rider's choice in **Settings → Community**. All of th
 
 Turning off **Share my rides with friends** hides your rides altogether. Nobody sees anything before accepting a friend request. Simulated rides, file paths and positions never go up. The schema is `supabase/migrations/*_community.sql` and `*_community_rides.sql`; shared workouts, group rides and friends' ghosts are planned in #92.
 
+### Keeping it safe
+
+What App Review asks of an app where riders post for each other (guideline 1.2), and where each piece lives. Schema: `*_community_safety.sql`.
+
+- **Terms.** Riders agree to the Community terms (`src/core/community/safety.ts`, the full text at [crankhog.app/terms](https://crankhog.app/terms/)): zero tolerance for objectionable content and abusive riders, and reports acted on within 24 hours.
+  - **New riders** agree as they sign up: Settings → Account won't send a code until they tick "By signing up you agree to the Community terms". Their rides go to friends from the start.
+  - **Riders already signed in** are asked once, the next time the app opens: after the first sync, never during a ride or over What's new. Their rides keep going to friends until they answer. "Not now" turns off Share my rides with friends, and Community shows the terms until they agree, which turns sharing back on.
+  - The agreement is a rider setting (`community.termsAgreed`), and the cloud records it in `community_terms`. Changing the terms means bumping `COMMUNITY_TERMS_VERSION`, which asks everyone again.
+- **Filter.** Comments with a listed word aren't posted. Ride titles, workout names, notes, debriefs and display names have listed words masked (`****`) as they go up, and again on every device as they come down (`src/core/community/filter.ts`).
+- **Report.** A ride, a comment or a rider (name and photo), from the menu by it. The report is stored, and the content disappears at once: from the reporter, and from everyone else except its owner, until the moderator decides. The moderator is emailed.
+- **Block.** From the same menu. It ends the friendship, takes the blocked rider's comments and kudos off the blocker's rides, and hides each rider's things from the other everywhere, on a friend they share too. The blocked rider can't find or add the blocker again. Row-level security and the friend functions enforce it, not only the app. Riders see and undo blocks in Settings → Community.
+- **Contact.** `crankhogapp@gmail.com`, in Settings → About, Settings → Community, the report form, and on the site.
+
 **Size.** A shared ride's page is 5–20 KB in the database. Its chart copy is about 40 KB per hour of riding in Storage, roughly 80 MB a year for 10 riders.
+
+## Moderation
+
+Every report emails `crankhogapp@gmail.com` (or the address in the Vault entry `notify.reports_to`): who reported what, the reason, a copy of the content, and the SQL to act on it. The terms promise action **within 24 hours**. Until then, the content is held back from everyone but its owner.
+
+Act on a report in the [SQL editor](https://supabase.com/dashboard/project/_/sql/new), with the report's id from the email:
+
+```sql
+select public.moderate('<report id>', 'remove');   -- take it down
+select public.moderate('<report id>', 'dismiss');  -- nothing wrong: friends see it again
+select public.moderate('<report id>', 'ban');      -- take it down, and the rider out of Community
+```
+
+- **remove:** a comment is deleted. A ride stays in its rider's own feed and stays hidden from everyone else, even when their app sends it again. A rider's name and photo go back to "Rider" and none, for everyone.
+- **ban:** as remove, and the rider is out of Community: their friendships, comments and kudos go, nobody sees their rides, and nobody can add them. Their own data and cloud sync carry on. To let them back: `select public.ban_rider('<user id>', null, false);`. To shut an account out altogether, ban it in **Authentication → Users**.
+- Each action applies to every report of the same thing.
+
+Reports waiting, oldest first:
+
+```sql
+select id, kind, reason, content, note, created_at from public.reports where status = 'open' order by created_at;
+```
+
+A rider's user id, from their email: `select id from auth.users where email = '<email>';`.
+
+The functions only run in the SQL editor (as `postgres`); no rider can call them. The report email needs `notify.resend_key` in Vault, like the new-rider email; without it, reports are still stored and hidden, but no email goes out, so check the query above.
 
 ## Free tier: what fits
 
@@ -75,7 +114,7 @@ A free project pauses after a week with no requests. Riders see "Couldn't reach 
    - host `smtp.resend.com`, port `465`, user `resend`, password: the Resend API key;
    - sender `riders@crankhog.app`, name `CrankHog`.
 4. **Email templates.** In Authentication → Emails, paste `supabase/templates/otp.html` into both **Confirm signup** and **Magic Link**, with the subject `Your CrankHog code`. The app signs in with the code; there are no links.
-5. **The schema.** Paste each file in `supabase/migrations/` into the SQL editor and run them in order (`*_cloud_sync.sql`, `*_community.sql`, then `*_community_rides.sql`), or:
+5. **The schema.** Paste each file in `supabase/migrations/` into the SQL editor and run them in order (`*_cloud_sync.sql`, `*_community.sql`, `*_community_rides.sql`, then `*_community_safety.sql`), or:
 
    ```bash
    npx supabase@3.4.0 link --project-ref <project-ref>
@@ -92,7 +131,7 @@ A free project pauses after a week with no requests. Riders see "Couldn't reach 
    select vault.create_secret('<your email>', 'notify.to');
    ```
 
-   Each rider's first code sends you "New CrankHog rider: <email>", with the running total.
+   Each rider's first code sends you "New CrankHog rider: <email>", with the running total. Reports go to `crankhogapp@gmail.com` with the same key; to send them somewhere else, add `select vault.create_secret('<address>', 'notify.reports_to');`.
 7. **The project in builds.** From **Project Settings → API**, take the project URL and the publishable key. The key is public by design: row-level security and Vault do the guarding.
    - Signed releases read them from the keychain:
 

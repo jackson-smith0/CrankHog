@@ -1,8 +1,12 @@
 import { useState } from 'react'
 import { CheckCircle2, CloudOff, RefreshCw } from 'lucide-react'
 import type { HeldDelete } from '@core/cloud/plan'
+import { agreedToTerms, answerTerms, COMMUNITY_TERMS_VERSION } from '@core/community/safety'
+import { TERMS_URL } from '@core/support/contact'
 import { bridge } from '../../platform/bridge'
 import { allowDeletes, bringBack, syncNow, useCloud } from '../../cloud/runtime'
+import { community } from '../../community/client'
+import { patchSettings, settingsStore, useSettings } from '../../stores/settings'
 import { Button } from '../../ui/Button'
 import { Field, Input, Section } from '../../ui/form'
 
@@ -38,6 +42,10 @@ export function AccountSection() {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  // signing up agrees to the Community terms (a rider who already agreed on this device isn't asked again)
+  const agreedBefore = useSettings((s) => agreedToTerms(s.community.termsAgreed))
+  const [agree, setAgree] = useState(false)
+  const termsOk = agreedBefore || agree
 
   const run = async (fn: () => Promise<{ ok: boolean; error?: string }>, done: string | null, after?: () => void) => {
     setBusy(true)
@@ -59,15 +67,21 @@ export function AccountSection() {
       `A 6-digit code is on its way to ${email.trim()}. It can take a minute; check spam if it doesn’t turn up.`,
       () => setSent(true),
     )
-  const verify = () =>
-    run(
+  const verify = async () => {
+    const agreeing = !agreedBefore
+    // kept on this device first, so the first sync takes the agreement to the account with the other settings
+    if (agreeing) await patchSettings({ community: answerTerms(settingsStore.getState().community, true) })
+    await run(
       () => bridge().invoke('cloud.verifyCode', { email: email.trim(), code: code.trim() }),
       'Signed in. Everything on this device is on its way to your account.',
       () => {
         setSent(false)
         setCode('')
+        // and, now there's a session, recorded in the cloud
+        if (agreeing) void community.agreeToTerms(COMMUNITY_TERMS_VERSION).catch(() => undefined)
       },
     )
+  }
   const signOut = () => run(() => bridge().invoke('cloud.signOut', {}), 'Signed out. This device keeps everything, and so does your account.')
   const deleteAll = () =>
     run(() => bridge().invoke('cloud.deleteMe', {}), 'Your account and its cloud copy are deleted. Everything on this device is still here.', () => setConfirmDelete(false))
@@ -136,10 +150,22 @@ export function AccountSection() {
             <Field label="Email" hint="No password: CrankHog emails you a 6-digit code each time you sign in. A new address makes a new account.">
               <div className="flex flex-wrap gap-2">
                 <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" aria-label="Email" className="max-w-xs" autoComplete="email" />
-                <Button size="md" variant={sent ? 'secondary' : 'primary'} disabled={busy || !/^\S+@\S+\.\S+$/.test(email.trim())} onClick={() => void sendCode()} data-testid="cloud-send-code">
+                <Button size="md" variant={sent ? 'secondary' : 'primary'} disabled={busy || !termsOk || !/^\S+@\S+\.\S+$/.test(email.trim())} onClick={() => void sendCode()} data-testid="cloud-send-code">
                   {sent ? 'Send another code' : 'Email me a code'}
                 </Button>
               </div>
+              {!agreedBefore && (
+                <label className="mt-3 flex cursor-pointer items-start gap-2 text-sm">
+                  <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 accent-accent" data-testid="cloud-agree-terms" />
+                  <span>
+                    By signing up you agree to the{' '}
+                    <button type="button" className="text-accent underline underline-offset-2" onClick={() => void bridge().invoke('files.openUrl', { url: TERMS_URL })}>
+                      Community terms
+                    </button>
+                    : no objectionable content or abusive behaviour, and reports acted on within 24 hours.
+                  </span>
+                </label>
+              )}
             </Field>
             {sent && (
               <Field label="Code">
@@ -153,7 +179,7 @@ export function AccountSection() {
                     aria-label="Code"
                     className="max-w-[10rem] font-display tracking-widest"
                   />
-                  <Button size="md" variant="primary" disabled={busy || code.length < 6} onClick={() => void verify()} data-testid="cloud-verify">
+                  <Button size="md" variant="primary" disabled={busy || !termsOk || code.length < 6} onClick={() => void verify()} data-testid="cloud-verify">
                     Sign in
                   </Button>
                 </div>

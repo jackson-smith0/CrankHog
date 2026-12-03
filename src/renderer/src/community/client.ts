@@ -1,7 +1,8 @@
 // The community calls, through the bridge: main relays them on the Mac, the
 // page makes them itself on the web and iPhone (platform/web-cloud.ts).
 import type { ActivityPush, FeedActivity, SharedActivity } from '@core/community/activity'
-import type { AddFriendResult, Comment, Feed, FriendRow, MyProfile, ProfilePush } from '@cloud/community'
+import type { AddFriendResult, BlockedRider, Comment, Feed, FriendRow, MyProfile, ProfilePush } from '@cloud/community'
+import type { ReportKind, ReportReason } from '@core/community/safety'
 import type { CommunityOp } from '@shared/ipc/contract'
 import { bridge } from '../platform/bridge'
 
@@ -29,6 +30,11 @@ export const community = {
   deleteComment: (id: string) => call<void>({ op: 'deleteComment', id }),
   entries: (challengeIds: string[]) => call<{ challengeId: string; userId: string }[]>({ op: 'entries', challengeIds }),
   join: (challengeId: string, on: boolean) => call<void>({ op: 'join', challengeId, on }),
+  report: (kind: ReportKind, targetId: string, reason: ReportReason, note: string | null) => call<void>({ op: 'report', kind, targetId, reason, note }),
+  block: (other: string) => call<void>({ op: 'block', other }),
+  unblock: (other: string) => call<void>({ op: 'unblock', other }),
+  blocks: () => call<BlockedRider[]>({ op: 'blocks' }),
+  agreeToTerms: (version: string) => call<void>({ op: 'agreeToTerms', version }),
 }
 
 export type CommunityClient = typeof community

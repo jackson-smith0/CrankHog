@@ -2,9 +2,11 @@
 // page you see in History (the numbers, laps, zones, power curve, notes and
 // debrief, and the power, cadence, heart-rate and speed charts), minus
 // whatever the rider turned off in Settings → Community. Never local file
-// paths, upload state, the workout file, or positions.
+// paths, upload state, the workout file, or positions. What the rider wrote
+// (the title, workout name, notes) and the debrief go through the word filter.
 import type { RideStreams } from '../ride/streams'
 import type { RideSummary } from '../ride/types'
+import { cleanText } from './filter'
 
 /** Settings → Community. Everything starts on. */
 export interface SharePrefs {
@@ -29,6 +31,10 @@ export function sharedRide(ride: RideSummary, p: SharePrefs): SharedRide | null 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { id, fit, uploads, workoutJson, recovered, createdAt, updatedAt, simulated, ...rest } = ride
   let r: SharedRide = { ...rest, ...(ride.imported ? { imported: { fileName: '', ...(ride.imported.device ? { device: ride.imported.device } : {}) } } : {}) }
+  r = { ...r, name: cleanText(r.name) }
+  if (r.workoutName) r.workoutName = cleanText(r.workoutName)
+  if (r.notes) r.notes = cleanText(r.notes)
+  if (r.debrief) r.debrief = cleanText(r.debrief)
   if (!p.heartRate) {
     const athlete = { ...r.athlete }
     delete athlete.lthr
