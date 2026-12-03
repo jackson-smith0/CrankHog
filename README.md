@@ -13,13 +13,13 @@ CrankHog is free. No subscription, no "Premium" tier, no annual plan with the ca
 
 It's a data-obsessed indoor cycling trainer for macOS, and [for your phone or any browser](#on-your-phone-or-in-a-browser). It drives your smart trainer in ERG, level, slope or heart-rate mode, plays and builds structured workouts, runs an FTP test that actually saves your FTP, rides real routes, and records every second on your Mac as a FIT file. Around the riding, it keeps a training calendar with your runs, swims and squash games next to your rides, builds plans that count back from race day, and, with an AI provider you pick, gives you a coach who rearranges your week when life gets in the way. Your rides stay yours.
 
-<p align="center"><img src="docs/screenshots/home.png" alt="Home: a velodrome seen from above with this week's rides lapping it, the Drill Sergeant shouting from the infield through a megaphone, a headline that reads your week, a suggested workout and a countdown to the next race" width="900"></p>
+<p align="center"><img src="docs/screenshots/home.png" alt="Home: a velodrome seen from above with this week's rides lapping it, the Drill Sergeant shouting from the infield through a megaphone, a headline that reads your week, a suggested workout, a countdown to the race ahead, and your training levels and power skills" width="900"></p>
 
 > CrankHog is not affiliated with or endorsed by FulGaz, Zwift, TrainerRoad or Wahoo. Product names are trademarks of their owners.
 
 ## A quick tour
 
-**Home is a velodrome.** Every ride this week puts a rider on the boards (with your face, if you add a photo), and harder rides lap faster. Your coach stands in the infield with a megaphone, yelling at you to get on the bike. Haven't ridden yet this week? Another coach is already doing laps, and yours will make sure you hear about it. Under the headline: a workout picked for how tired you are, and a countdown to every race ahead, nearest first.
+**Home is a velodrome.** Every ride this week puts a rider on the boards (with your face, if you add a photo), and harder rides lap faster. Your coach stands in the infield with a megaphone, yelling at you to get on the bike. Haven't ridden yet this week? Another coach is already doing laps, and yours will make sure you hear about it. Under the headline: a workout picked for how tired you are, and a countdown to every race ahead, nearest first. Further down: your training levels and power skills.
 
 **Pick a ride and go.** One big button, four choices, no forty-tab dashboard to decode before your warm-up.
 
@@ -36,6 +36,8 @@ It's a data-obsessed indoor cycling trainer for macOS, and [for your phone or an
 
 **Or ride the road in 3D.** The ride panel opens on a 3D road with you on it, seen from behind. Your rider pedals at your cadence, stands on the climbs and leans into the bends, and your coach rides with you, wearing their own face if they have a photo head. Aerial photos, buildings, woods, moving water and real bridges, on hills pressed to the road's own profile, so the slope you see is the grade on screen. Press `F` and it fills the window, with your numbers along the bottom. Journeys off? The ride still goes along a famous road picked at random, just for the view.
 
+<p align="center"><img src="docs/screenshots/ride-3d.png" alt="The 3D view filling the window on the Golden Gate Bridge: your rider and the coach side by side on the deck, the red tower and its cables ahead, the Marin hills and the bay, and the interval, the road ahead and the ride's numbers around them" width="900"></p>
+
 **Twenty-seven coaches, five spice levels, three kinds of language.** From a calm Zen master to a drill sergeant, a screaming thing that lives under your trainer, an angry goose and a LinkedIn guy, plus a run of famous voices doing their best impressions. They're mean on purpose. Or make your own: a name, a photo and a personality, and your AI writes their lines. Profanity goes from Clean to Mild to Unhinged. Unhinged means it.
 
 <p align="center"><img src="docs/screenshots/coach.png" alt="Coach settings: the personas, a sample line, spice from gentle to feral, and profanity from clean to unhinged" width="900"></p>
@@ -51,6 +53,10 @@ It's a data-obsessed indoor cycling trainer for macOS, and [for your phone or an
 **A calendar for the whole week, not just the rides.** Every planned workout shows its length, load and shape; done turns green and missed turns red. Runs, swims and squash come in from your watch's FIT files or intervals.icu, or you log them by hand, and each week adds up your ride, run, swim and other time against the plan. Drag a session to another day, mark your races and days off, and Google Calendar follows along.
 
 <p align="center"><img src="docs/screenshots/calendar.png" alt="The Calendar a month ahead: the triathlon plan's swims, rides and runs on their days, each with its length and load, and beside every week its planned time by sport and the fitness, fatigue and form it leads to" width="900"></p>
+
+**Training levels.** Every ride is scored in seven kinds of effort, from endurance to sprint, and each gets a level from 1 to 10. A ride harder than your level raises it, and two weeks without one lets it slip. Workout cards then say how each workout sits with you, from Easy to Too hard for now. Power skills rank your best W/kg from 15 seconds to an hour on the Allen and Coggan profile.
+
+<p align="center"><img src="docs/screenshots/fitness.png" alt="The Fitness page: fitness, fatigue and form, training levels from endurance to sprint, and power skills as a ring of twelve durations from 15 seconds to an hour" width="900"></p>
 
 **Workouts you can see before they hurt you.** Bike, Run and Swim each get a tab, and Bike has three shelves: CrankHog's own workouts, your Custom ones, and your Training plans.
 
@@ -76,6 +82,14 @@ It's a data-obsessed indoor cycling trainer for macOS, and [for your phone or an
 <p align="center"><img src="docs/screenshots/route.png" alt="A route ride on a 6 % climb: speed, grade and power, the ride-along with Sir Loin up the road, and the next mile of elevation" width="900"></p>
 
 **Go somewhere.** Turn on Journeys and every free ride or workout happens somewhere real. Get dropped at the Eiffel Tower, Shibuya Crossing or the foot of the Stelvio. Or take on a trip that lasts weeks: Land's End to John o' Groats, the Danube, the Pacific Coast, Route 66, coast to coast across America, or Tokyo to Hiroshima. Each ride carries on where the last one stopped. Your watts move a dot along the real road at the speed you'd actually go there, hills included, and the ride lands on Strava with a map. You get towns, state lines and summits along the way, and the coaches have opinions about all of them. The trainer is never touched: it's still your workout, just somewhere better than the garage.
+
+**On a real map, too.** The same road on the Map tab: the real roads and hills, the road coloured by grade, how far you've come and today's trail.
+
+<p align="center"><img src="docs/screenshots/ride-map.png" alt="The real map filling the window: the road from the Golden Gate up through Sausalito, coloured by grade over shaded hills, with the interval, the road ahead and the ride's numbers around it" width="900"></p>
+
+**Ride with others (beta).** Turn it on and ride Herne Hill or a 250 m velodrome with riders of other indoor cycling apps, over [OpenBikeNet](https://github.com/OpenBikeNet), an open network. Everyone on the track is listed, ahead first, with their app, the gap, their speed and their watts.
+
+<p align="center"><img src="docs/screenshots/group-ride.png" alt="Herne Hill Velodrome on Ride with others (beta): every rider a dot on the track, and On the track listing Marta and Kofi on OpenRadlr and Ines on CrankHog, each with the gap, their speed and their watts, above you" width="900"></p>
 
 **Light mode, for the sunny garage.**
 

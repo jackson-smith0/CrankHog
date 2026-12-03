@@ -1,8 +1,11 @@
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
+import { WebSocket } from 'ws'
+import { StandInServer } from '../../src/main/group-ride/stand-in-server'
 import { launchApp, type Launched } from '../e2e/launch'
 
 /**
@@ -17,6 +20,13 @@ import { launchApp, type Launched } from '../e2e/launch'
  * tests/e2e/coach-actions.spec.ts, so the change card and the plan the coach
  * drafts are the app's own, drawn from a scripted conversation. The plan it
  * builds is what fills the calendar, Home's countdown and the Training plan tab.
+ *
+ * The last pictures come from a second, fresh profile at real speed, because a
+ * 30x ride crosses the Golden Gate in four seconds, before its map has loaded:
+ * a workout on the bridge, in 3D and on the map, each filling the window. They need the
+ * network (OpenFreeMap, the AWS terrain and the aerial photos) and WebGL. That
+ * profile also rides Herne Hill with three riders of other apps, sent by the
+ * stand-in OpenBikeNet server on this Mac, never the public one.
  */
 
 // Each picture builds on the ones before it (the rides, then the plan, then the
@@ -262,16 +272,42 @@ async function rideForTime(page: Page): Promise<void> {
   await expect(page.getByTestId('saved-ride')).toBeVisible({ timeout: 20_000 })
 }
 
+/** A built-in workout ridden start to finish (at 30x, a minute of wall clock for every half hour), then saved. */
+async function rideWorkoutThrough(page: Page, name: string): Promise<void> {
+  await nav(page, 'Workouts')
+  await page.getByPlaceholder('Search workouts').fill(name)
+  await page.getByTestId('workout-card').filter({ hasText: name }).first().click()
+  await page.getByTestId('ride-workout').click()
+  await expect(page.getByTestId('interval-remaining')).toBeVisible()
+  await expect(page.getByTestId('workout-complete')).toBeVisible({ timeout: 240_000 })
+  await page.getByTestId('finish-ride').click()
+  await page.getByTestId('confirm-finish').click()
+  await expect(page.getByTestId('saved-ride')).toBeVisible({ timeout: 20_000 })
+}
+
+/**
+ * The hard workouts, and how many days before today each one is put back to:
+ * a fortnight of training, so the training levels and power skills have
+ * something to show without leaving Home's form in the red.
+ */
+const HISTORY: Record<string, number> = {
+  'Sweet Spot 2×20': 12,
+  'Threshold 2×15': 9,
+  'VO2 Max 5×4': 6,
+  'Anaerobic 8×1': 3,
+}
+
 /**
  * Simulated rides are flagged, and fitness.ts keeps flagged rides out of the
  * week, the streak and the PMC — rightly, because they are not real efforts.
  * The tour still needs a Home with something on it, so the throwaway profile's
- * rides drop the flag here. It touches nothing outside this profile, and the
- * numbers on Home are then the app's own, computed from rides it really rode.
+ * rides drop the flag here, and the hard workouts move back to the days in
+ * HISTORY. It touches nothing outside this profile, and the numbers on Home
+ * are then the app's own, computed from rides it really rode.
  */
 async function countProfileRidesAsReal(page: Page): Promise<void> {
   const changed = await page.evaluate(
-    () =>
+    (back) =>
       new Promise<number>((resolve, reject) => {
         const open = indexedDB.open('freegaz')
         open.onerror = () => reject(open.error)
@@ -282,9 +318,10 @@ async function countProfileRidesAsReal(page: Page): Promise<void> {
           const all = store.getAll()
           let n = 0
           all.onsuccess = () => {
-            for (const ride of all.result as { simulated?: boolean }[]) {
+            for (const ride of all.result as { simulated?: boolean; name: string; startedAt: number; endedAt: number }[]) {
               if (!ride.simulated) continue
-              store.put({ ...ride, simulated: false })
+              const shift = (back[ride.name] ?? 0) * 86_400_000
+              store.put({ ...ride, simulated: false, startedAt: ride.startedAt - shift, endedAt: ride.endedAt - shift })
               n += 1
             }
           }
@@ -295,6 +332,7 @@ async function countProfileRidesAsReal(page: Page): Promise<void> {
           tx.onerror = () => reject(tx.error)
         }
       }),
+    HISTORY,
   )
   expect(changed).toBeGreaterThan(0)
   await page.reload()
@@ -372,9 +410,14 @@ test('an athlete with a history, so Home has something to show', async () => {
   await swim.fill('1:45')
   await swim.press('Tab')
 
-  // Two rides: enough for a streak, a week's TSS and the first achievements.
+  // Two easy rides this week, for a streak, a week's TSS and the first
+  // achievements, and the hard workouts of the fortnight before. No map under
+  // any of them: these rides are for the history, and a 30x road is no view.
+  test.setTimeout(900_000)
+  await page.evaluate(() => window.crankhog.invoke('settings.patch', { journeys: { mode: 'none' } }))
   await rideForTime(page)
   await rideForTime(page)
+  for (const name of Object.keys(HISTORY)) await rideWorkoutThrough(page, name)
   await countProfileRidesAsReal(page)
 })
 
@@ -452,15 +495,17 @@ test('ride picker and ride for time', async () => {
   await shot(page, 'ride-for-time')
 })
 
-test('a workout mid-ride, and the ride-along', async () => {
+test('a workout mid-ride, and the 2D ride-along', async () => {
   const { page } = ctx
   await nav(page, 'Workouts')
   await page.getByPlaceholder('Search workouts').fill('Race Openers')
   await page.getByTestId('workout-card').filter({ hasText: 'Race Openers' }).first().click()
   await page.getByTestId('ride-workout').click()
   await expect(page.getByTestId('interval-remaining')).toBeVisible()
-  // The ride-along is its own strip in the README, cropped to the coach and
-  // whatever he is saying, so take it while the opening line is still up.
+  // With no map under this profile's rides, the panel is the 2D ride-along: its
+  // own strip in the README, cropped to the coach and whatever he is saying, so
+  // take it while the opening line is still up. (The 3D road is the second
+  // profile's, below: at 30x its map never loads.)
   const along = page.getByTestId('ride-along')
   await expect(along).toBeVisible()
   await expect(page.getByTestId('ride-along-bubble')).not.toHaveText(/^\s*$/, { timeout: 20_000 })
@@ -471,6 +516,8 @@ test('a workout mid-ride, and the ride-along', async () => {
   // tiles have numbers rather than dashes.
   await expect(page.getByTestId('actual-power-line')).toHaveAttribute('d', /L/, { timeout: 20_000 })
   await page.waitForTimeout(25_000)
+  // the mouse is still where the workout card was, over the chart, whose tooltip would be in the picture
+  await page.mouse.move(WIDTH / 2, 20)
   await shot(page, 'workout')
   await page.getByTestId('finish-ride').click()
   await page.getByRole('button', { name: 'Discard' }).click()
@@ -540,4 +587,132 @@ test('home in the light theme, last so the rest stay dark', async () => {
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
   await nav(page, 'Home')
   await shot(page, 'home-light')
+})
+
+// --- At real speed: the 3D road, the map, and riders of other apps -----------
+
+let live: Launched
+let obn: StandInServer
+let liveData = ''
+const others: { ws: WebSocket; timer: NodeJS.Timeout }[] = []
+
+/** Herne Hill as OpenBikeNet names it, and its length. */
+const HERNE_HILL = { route: 'herne-hill-450', length: 450 }
+
+/** A rider of another app going round Herne Hill, as their app would send them. */
+async function otherRider(app: string, version: string, rider: string, name: string, start: number, speed: number, power: number, cadence: number): Promise<void> {
+  const ws = new WebSocket(obn.url)
+  await new Promise((resolve, reject) => {
+    ws.once('open', resolve)
+    ws.once('error', reject)
+  })
+  const send = (m: unknown) => ws.send(JSON.stringify(m))
+  send({ type: 'hello', app: { id: app, version } })
+  send({ type: 'subscribe', route: HERNE_HILL.route, room: 'public' })
+  let total = start
+  const fields = (t: number) => {
+    // a little surge and fade, so the gaps move
+    const v = speed * (1 + 0.04 * Math.sin(t / 9))
+    return { lap: Math.floor(total / HERNE_HILL.length), distance: total % HERNE_HILL.length, speed: Number(v.toFixed(2)), power: Math.round(power * (v / speed) ** 3), cadence }
+  }
+  send({ type: 'join', rider, route: HERNE_HILL.route, room: 'public', name, ...fields(0) })
+  let t = 0
+  const timer = setInterval(() => {
+    t += 1
+    total += speed * (1 + 0.04 * Math.sin(t / 9))
+    send({ type: 'update', riders: [{ rider, ...fields(t) }] })
+  }, 1000)
+  others.push({ ws, timer })
+}
+
+test('a second profile, at real speed, for the road and the track', async () => {
+  await ctx.close()
+  obn = new StandInServer()
+  await obn.listening
+  liveData = mkdtempSync(join(tmpdir(), 'crankhog-shots-'))
+  // the app's own defaults for a new install, plus Journeys and Ride with others turned on
+  writeFileSync(
+    join(liveData, 'settings.json'),
+    JSON.stringify({
+      version: 1,
+      units: 'imperial',
+      speedUnit: 'mph',
+      weightUnit: 'lb',
+      journeys: { enabled: true },
+      groupRides: { enabled: true, name: 'Hog Rider', sharePower: true, shareHeartRate: false, server: obn.url },
+    }),
+  )
+  live = await launchApp({ sim: true, warp: 1, units: null, userData: liveData, env: { CRANKHOG_SHOW: '1' } })
+  await live.app.evaluate(({ BrowserWindow }, size) => {
+    BrowserWindow.getAllWindows()[0]?.setContentSize(size.w, size.h)
+  }, { w: WIDTH, h: HEIGHT })
+  await live.page.evaluate(() => window.speechSynthesis?.cancel())
+  await nav(live.page, 'Devices')
+  await expect(live.page.getByTestId('device-trainer-name')).toHaveText('SIM KICKR 0001')
+})
+
+test('a workout across the Golden Gate in 3D, the whole window, and the map', async () => {
+  const { page } = live
+  // Where to? sits on the workout step; the choice holds for the next ride
+  await ridePicker(page)
+  await page.getByTestId('ride-choice-workout').click()
+  await page.getByTestId('where-to-select').selectOption('drop:golden-gate')
+  await expect(page.getByTestId('where-to')).toContainText('Point Reyes')
+  await nav(page, 'Workouts')
+  await page.getByPlaceholder('Search workouts').fill('Race Openers')
+  await page.getByTestId('workout-card').filter({ hasText: 'Race Openers' }).first().click()
+  await page.getByTestId('ride-workout').click()
+  await expect(page.getByTestId('interval-remaining')).toBeVisible()
+  await expect(page.getByTestId('journey-tiles')).toBeVisible({ timeout: 30_000 })
+  // The bridge is the first kilometre. Half a minute in, the map, the terrain
+  // and the photos are in, and the rider is out over the water.
+  await page.waitForTimeout(30_000)
+  await page.locator('body').press('f')
+  await expect(page.getByTestId('ride-expanded')).toBeVisible()
+  await page.waitForTimeout(8_000)
+  await shot(page, 'ride-3d')
+  await page.locator('body').press('f')
+  await expect(page.getByTestId('ride-expanded')).toHaveCount(0)
+
+  await page.getByRole('radiogroup', { name: 'Ride view' }).getByRole('radio', { name: 'Map' }).click()
+  await page.locator('body').press('f')
+  await expect(page.getByTestId('ride-expanded')).toBeVisible()
+  await page.waitForTimeout(8_000)
+  await shot(page, 'ride-map')
+  await page.locator('body').press('f')
+  await page.getByTestId('finish-ride').click()
+  await page.getByRole('button', { name: 'Discard' }).click()
+})
+
+test('Herne Hill with riders of other apps', async () => {
+  const { page } = live
+  await otherRider('openradlr', '0.2.0', 'u-marta', 'Marta', 60, 11.4, 262, 94)
+  await otherRider('openradlr', '0.2.0', 'u-kofi', 'Kofi', 20, 10.6, 228, 88)
+  await otherRider('crankhog', '1.6.2', 'u-ines', 'Ines', 430, 10.9, 214, 91)
+  await nav(page, 'Routes')
+  await page.getByTestId('shared-tracks').getByTestId('route-card').filter({ hasText: 'Herne Hill Velodrome' }).filter({ hasNotText: '(clockwise)' }).click()
+  await expect(page.getByTestId('track-riders-list')).toContainText('Marta')
+  await page.getByTestId('ride-route-reactive').click()
+  await expect(page.getByTestId('route-view')).toBeVisible()
+  const panel = page.getByTestId('track-riders-panel')
+  await expect(panel.getByTestId('track-riders-status')).toContainText('Connected')
+  await expect(panel.getByTestId('track-rider')).toHaveCount(3)
+  await expect(page.getByTestId('route-map').getByTestId('map-other')).toHaveCount(3)
+  // a lap or so in, so everyone has a gap and a speed; then down to the track
+  // and who's on it, which sit under the ride-along and the road ahead
+  await page.waitForTimeout(25_000)
+  await panel.evaluate((el) => el.scrollIntoView({ block: 'end' }))
+  await shot(page, 'group-ride')
+  await page.getByTestId('finish-ride').click()
+  await page.getByRole('button', { name: 'Discard' }).click()
+})
+
+test.afterAll(async () => {
+  for (const o of others) {
+    clearInterval(o.timer)
+    o.ws.close()
+  }
+  await live?.close()
+  await obn?.stop()
+  if (liveData) rmSync(liveData, { recursive: true, force: true })
 })
