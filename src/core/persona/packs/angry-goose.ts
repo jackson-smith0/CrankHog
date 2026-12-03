@@ -418,7 +418,7 @@ export const ANGRY_GOOSE: PersonaPack = {
     id: 'angry-goose',
     name: 'Angry Goose',
     tagline: 'A furious goose has claimed your pain cave. Honks, hisses and the odd translation.',
-    voiceHint: { rate: 1.15, pitch: 1.3, preferVoices: ['Bahh', 'Boing', 'Trinoids', 'Alex'] },
+    voiceHint: { rate: 1.15, pitch: 1.3, preferVoices: ['Bahh', 'Boing', 'Trinoids', 'Alex'], naturalVoice: null },
   },
   lines: b.build(),
 }

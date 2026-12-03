@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { RouterProvider } from '@tanstack/react-router'
 import { ensureBridge } from './platform/bridge'
+import { startWindowShown } from './stores/window-shown'
 import { router } from './app/router'
 import { startTheme } from './app/theme'
 import { initRuntime, startAutoConnect } from './runtime/composition'
@@ -9,22 +10,27 @@ import { startFanControl } from './runtime/fan'
 import { loadSettings } from './stores/settings'
 import { loadCustomCoaches } from './coach/custom'
 import { startUpdateStatus } from './stores/updates'
+import { startNaturalVoicesStatus } from './audio/natural-voices'
 import { startWhatsNew } from './features/whats-new/whats-new'
 import { startActivitySync } from './plan/intervals-activities'
 import { startGoogleMirror } from './plan/google-mirror'
 import { startClaudeTools } from './mcp/listen'
 import { startCloudSync } from './cloud/runtime'
+import { runSettingsUpgrades } from './stores/settings-upgrades'
 import { startCommunity } from './community/runtime'
 import './brand/fonts'
 import { isNative } from './platform/native'
 import './styles.css'
 
 const bridge = ensureBridge()
+// before the first await: main says whether the window can be seen once the page loads, and on every change
+startWindowShown()
 const info = await bridge.invoke('app.info', {})
 await loadSettings()
 await loadCustomCoaches()
 startTheme()
 startUpdateStatus()
+startNaturalVoicesStatus()
 const runtime = initRuntime(info)
 startFanControl(runtime)
 
@@ -42,7 +48,11 @@ void startWhatsNew(info)
 startActivitySync()
 startGoogleMirror()
 startCommunity()
-void startCloudSync().catch((e: unknown) => console.error('[cloud] sync did not start', e))
+// The one-time settings changes run once cloud sync is listening, so each counts as the rider's newest change and
+// goes up over the account's older copy, instead of being pulled back to it.
+void startCloudSync()
+  .catch((e: unknown) => console.error('[cloud] sync did not start', e))
+  .then(() => runSettingsUpgrades())
 // Claude Desktop and Claude Code reach the Mac app only
 if (!__CRANKHOG_WEB__) startClaudeTools()
 

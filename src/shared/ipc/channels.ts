@@ -9,6 +9,14 @@ export const INVOKE_CHANNELS = [
   'update.check',
   'update.download',
   'update.install',
+  'voices.status',
+  'voices.download',
+  'voices.stop',
+  'voices.remove',
+  'voices.say',
+  'voices.hush',
+  'voices.warm',
+  'voices.check',
   'settings.get',
   'settings.patch',
   'ble.prepare',
@@ -92,4 +100,4 @@ export const INVOKE_CHANNELS = [
 
 export const SEND_CHANNELS = ['live.publish'] as const
 
-export const EVENT_CHANNELS = ['app.log', 'settings.changed', 'ble.chooser', 'ble.chosen', 'power.suspend', 'uploads.changed', 'google.calendar.changed', 'update.status', 'ai.stream.delta', 'ai.stream.end', 'live.broadcast', 'ride.command', 'mcp.call', 'mcp.status', 'groupRide.state', 'cloud.status'] as const
+export const EVENT_CHANNELS = ['app.log', 'settings.changed', 'ble.chooser', 'ble.chosen', 'power.suspend', 'uploads.changed', 'google.calendar.changed', 'update.status', 'voices.status', 'ai.stream.delta', 'ai.stream.end', 'live.broadcast', 'ride.command', 'mcp.call', 'mcp.status', 'groupRide.state', 'cloud.status', 'window.shown'] as const

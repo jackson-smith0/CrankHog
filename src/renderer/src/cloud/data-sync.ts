@@ -14,7 +14,7 @@ import { planPull, planPush, stateAfterPull, maxRev, type HeldDelete, type Local
 import { INLINE_MAX_CHARS, KIND, PULL_PAGE, PUSH_BATCH, RIDER_SETTINGS_KEY, blobPathFor, dbKind, recordId, tableOfKind, type CloudRecord, type RecordPush } from '@core/cloud/records'
 import type { RideStreams } from '@core/ride/streams'
 import type { AppSettings, AppSettingsPatch } from '@shared/settings'
-import { deviceSettings, riderSettings } from '@shared/settings-sync'
+import { deviceSettings, joinRiderSettings, riderSettings } from '@shared/settings-sync'
 import { completeActivity, type CrankHogDb, type OtherActivity, type SyncStateRow } from '../db/db'
 import { decodeStreams, encodeStreams, typedReplacer, typedReviver } from '../db/backup'
 
@@ -32,7 +32,14 @@ export interface SettingsAccess {
   patch(patch: AppSettingsPatch): Promise<unknown>
 }
 
-/** Every table in the local database. A new table must be added here, or it won't sync (a test checks). */
+/**
+ * Tables that describe this device's copy only and never sync: sync's own
+ * state, and caches every device rebuilds from synced data (each ride's
+ * progression score, rebuilt from its streams).
+ */
+export const LOCAL_ONLY_TABLES = ['syncState', 'rideScores'] as const
+
+/** Every other table in the local database. A new table must be added here or to LOCAL_ONLY_TABLES, or it won't sync (a test checks). */
 export const SYNCED_TABLES = ['rides', 'rideStreams', 'workouts', 'ftpHistory', 'profile', 'kv', 'routes', 'routeRides', 'journeys', 'schedule', 'plans', 'activities', 'dayMarks', 'sessionWorkouts'] as const
 export type SyncedTable = (typeof SYNCED_TABLES)[number]
 
@@ -237,6 +244,22 @@ export class DataSync {
     if (!r) return 0
     const id = recordId(KIND.settings, RIDER_SETTINGS_KEY)
     const state = await this.stateFor([id])
+    if (!state.has(id) && !r.deleted && r.data) {
+      // the first time this device meets the account's settings: merged, never replaced (joinRiderSettings says why)
+      const { settings, kept } = joinRiderSettings(this.settings.get(), r.data as AppSettingsPatch)
+      try {
+        await this.settings.patch(settings)
+      } catch (e) {
+        console.warn('[cloud] settings from another device were not applied', e)
+        return 0
+      }
+      if (kept) {
+        // later than the account's copy, so the merge goes up and the server takes it
+        await this.touchSettings(Math.max(this.now(), r.changedAt + 1))
+        await this.db.syncState.put({ id, kind: r.kind, key: r.key, hash: r.hash ?? '', rev: r.rev })
+        return 1
+      }
+    }
     const touched = await this.meta('settingsTouched')
     const [d] = planPull({
       remote: [r],

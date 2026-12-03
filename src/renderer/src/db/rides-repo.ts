@@ -49,11 +49,13 @@ export async function saveFinishedRide(
   const auto = settingsStore.getState().autoUpload
   const stravaConnected = auto.strava ? await bridge().invoke('strava.status', {}).then((st) => st.connected, () => false) : false
   const stravaSkip = uploadSkipReason({ simulated: fin.summary.simulated, movingS: fin.summary.movingS, hasFit: fitPath !== null, autoOn: auto.strava, connected: stravaConnected })
+  // Auto-upload to intervals.icu is on from the start, but only a rider who saved a key has anywhere to send it.
+  const intervalsConfigured = auto.intervals ? await bridge().invoke('intervals.status', {}).then((st) => st.configured, () => false) : false
   if (fitPath && !fin.summary.simulated && fin.summary.movingS >= MIN_UPLOAD_S) {
     const { text, stats } = settingsStore.getState().rideDescription
     const description = uploadDescription({ text, stats, numbers: fin.summary, extra: descriptionExtra })
     for (const provider of ['strava', 'intervals'] as const) {
-      if (!auto[provider] || (provider === 'strava' && stravaSkip !== null)) continue
+      if (!auto[provider] || (provider === 'strava' && stravaSkip !== null) || (provider === 'intervals' && !intervalsConfigured)) continue
       await bridge().invoke('uploads.enqueue', {
         rideId: fin.summary.id,
         provider,
@@ -128,8 +130,9 @@ export async function updateRide(rideId: string, patch: Partial<Pick<RideSummary
 }
 
 export async function deleteRide(rideId: string): Promise<void> {
-  await db().transaction('rw', db().rides, db().rideStreams, async () => {
+  await db().transaction('rw', db().rides, db().rideStreams, db().rideScores, async () => {
     await db().rides.delete(rideId)
     await db().rideStreams.delete(rideId)
+    await db().rideScores.delete(rideId)
   })
 }

@@ -44,13 +44,18 @@ test('a free ride dropped at the Eiffel Tower goes somewhere, and the FIT file h
 
   // one panel, two views: the coach's road behind its tab, and back to the map (3D needs the real map, off here)
   const views = () => page.getByRole('radiogroup', { name: 'Ride view' })
-  await expect(views().getByRole('radio')).toHaveText(['Ride-along', 'Pixel road', 'Map'])
-  await views().getByRole('radio', { name: 'Ride-along' }).click()
+  await expect(views().getByRole('radio')).toHaveText(['Map', '2D ride-along', 'Pixel road'])
+  await views().getByRole('radio', { name: '2D ride-along' }).click()
   await expect(page.getByTestId('ride-along')).toBeVisible()
   await expect(map).toBeHidden()
   await views().getByRole('radio', { name: 'Map' }).click()
   await expect(map).toBeVisible()
   await expect(page.getByTestId('ride-along')).toBeHidden()
+  // the whole window is the real map: with it off, neither the button nor F opens it (nothing is downloaded)
+  await expect(page.getByTestId('ride-expand')).toHaveCount(0)
+  await page.locator('body').press('f')
+  await page.waitForTimeout(300)
+  await expect(page.getByTestId('ride-expanded')).toHaveCount(0)
 
   await page.getByTestId('finish-ride').click()
   await page.getByTestId('confirm-finish').click()
@@ -90,4 +95,51 @@ test('a grand journey started on a simulated ride is saved, but the simulator ne
   const row = page.getByTestId('journey-row').filter({ hasText: 'Land’s End → John o’ Groats' })
   await expect(row).toContainText(/0(\.0)? km of 1,?\d{3} km · 0 rides/)
   await expect(row).toContainText('Next ride')
+})
+
+test('the page hears when its window is out of sight, so the 3D view can rest while the ride ticks on', async () => {
+  const { app, page } = ctx
+  const win = (what: 'show' | 'minimize' | 'restore' | 'hide') =>
+    app.evaluate(({ BrowserWindow }, what) => BrowserWindow.getAllWindows().find((w) => !w.webContents.getURL().includes('minihud'))![what](), what)
+  // background throttling is off, so the page itself always counts as visible: main has to say. What it says:
+  await app.evaluate(({ BrowserWindow }) => {
+    const wc = BrowserWindow.getAllWindows().find((w) => !w.webContents.getURL().includes('minihud'))!.webContents
+    const g = globalThis as unknown as { __shownSent: boolean[] }
+    g.__shownSent = []
+    const send = wc.send.bind(wc)
+    wc.send = (channel: string, ...args: unknown[]) => {
+      if (channel === 'window.shown') g.__shownSent.push((args[0] as { shown: boolean }).shown)
+      send(channel, ...args)
+    }
+  })
+  const sent = () => app.evaluate(() => (globalThis as unknown as { __shownSent: boolean[] }).__shownSent)
+
+  // a page that loads while nobody can see it (the specs' window starts hidden), or reloads after a crash, is told so
+  // at once, not on the next change
+  await page.reload()
+  await expect.poll(sent).toEqual([false])
+  // and what the page hears from then on
+  await page.evaluate(() => {
+    const w = window as unknown as { __shown: boolean[]; crankhog: { on(e: 'window.shown', l: (p: { shown: boolean }) => void): void } }
+    w.__shown = []
+    w.crankhog.on('window.shown', (p) => w.__shown.push(p.shown))
+  })
+  const heard = () => page.evaluate(() => (window as unknown as { __shown: boolean[] }).__shown)
+  await win('show')
+  await expect.poll(sent).toEqual([false, true])
+  await expect.poll(heard).toEqual([true])
+
+  // minimizing and hiding need a window manager, which Linux CI's xvfb hasn't got (there the view just keeps drawing)
+  if (process.platform === 'darwin') {
+    await win('minimize')
+    await expect.poll(heard).toEqual([true, false])
+    await win('restore')
+    await expect.poll(heard).toEqual([true, false, true])
+    await win('hide')
+    await expect.poll(heard).toEqual([true, false, true, false])
+    // minimizing hides the window too: each change is told once
+    expect(await sent()).toEqual([false, true, false, true, false])
+    // all the while the page itself thought it was in plain sight
+    expect(await page.evaluate(() => document.visibilityState)).toBe('visible')
+  } else await win('hide')
 })

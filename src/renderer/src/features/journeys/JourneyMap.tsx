@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { MapPin } from 'lucide-react'
+import { MapPin, Maximize2 } from 'lucide-react'
 import type { JourneyCourse } from '@core/journeys/course'
 import { gridLines, mapFrame, mapWindow, niceStepM, pointsBetween, type MapFrame, type MapZoom } from '@core/journeys/map'
 import { sampleAt } from '@core/routes/lookup'
@@ -7,7 +7,9 @@ import type { JourneyTick } from '@core/journeys/types'
 import { distanceUnit, formatElevation, formatLongDistance, formatSpan, scaleSteps } from '@core/units'
 import { useRide } from '../../stores/ride'
 import { useSettings } from '../../stores/settings'
+import { Button } from '../../ui/Button'
 import { Segmented } from '../../ui/Segmented'
+import { useIdle } from '../../ui/use-idle'
 import { realMapAllowed } from '../ride/ride-views'
 
 const TileMap = lazy(() => import('./TileMap').then((m) => ({ default: m.TileMap })))
@@ -39,16 +41,18 @@ function useWidth<T extends HTMLElement>(fallback: number): [React.RefObject<T |
 }
 
 /** The journey map, in the flat or 3D view; `switcher` is the ride panel's view tabs, shown in place of the title. */
-export function JourneyMap({ view = 'map', switcher = null }: { view?: 'map' | '3d'; switcher?: ReactNode }) {
+export function JourneyMap({ view = 'map', switcher = null, onExpand }: { view?: 'map' | '3d'; switcher?: ReactNode; onExpand?: () => void }) {
   const course = useRide((s) => s.journeyCourse)
   const tick = useRide((s) => s.plan?.journey ?? null)
   if (!course || !tick) return null
-  return <JourneyMapCard course={course} tick={tick} view={view} switcher={switcher} />
+  return <JourneyMapCard course={course} tick={tick} view={view} switcher={switcher} onExpand={onExpand} />
 }
 
-function JourneyMapCard({ course, tick, view, switcher }: { course: JourneyCourse; tick: JourneyTick; view: 'map' | '3d'; switcher: ReactNode }) {
+function JourneyMapCard({ course, tick, view, switcher, onExpand }: { course: JourneyCourse; tick: JourneyTick; view: 'map' | '3d'; switcher: ReactNode; onExpand?: () => void }) {
   const [zoom, setZoom] = useState<MapZoom>('today')
   const units = useSettings((s) => s.units)
+  // the 3D view's name tags show while the mouse moves, as the full-window view's controls do
+  const idle = useIdle(3_000)
   const realMap = useSettings((s) => s.journeys.realMap)
   const [failed, setFailed] = useState(() => Date.now() - tilesFailedAt < RETRY_AFTER_MS)
   const allowed = realMapAllowed(realMap, course.id)
@@ -70,22 +74,27 @@ function JourneyMapCard({ course, tick, view, switcher }: { course: JourneyCours
             {course.kind === 'drop' ? `${dist(tick.rideM)} ridden` : `${dist(tick.progressM)} of ${dist(course.lengthM)}`}
           </span>
         </div>
-        <div data-snap-hide>
+        <div className="flex items-center gap-1" data-snap-hide>
           <Segmented
             ariaLabel="Map zoom"
             value={zoom}
             onChange={setZoom}
             options={[
-              { value: 'today', label: 'Today' },
+              { value: 'today', label: view === '3d' ? 'Behind you' : 'Today' },
               { value: 'journey', label: 'Journey' },
             ]}
           />
+          {onExpand && (
+            <Button size="iconSm" variant="ghost" onClick={onExpand} aria-label="Expand to the whole window" title="Expand to the whole window (F)" data-testid="ride-expand">
+              <Maximize2 className="size-4" />
+            </Button>
+          )}
         </div>
       </div>
       <div className="mt-1 w-full">
         {allowed && !failed ? (
           <Suspense fallback={<div className="w-full rounded-xl bg-panel-2" style={{ height: TILE_H }} />}>
-            <TileMap course={course} tick={tick} zoom={zoom} tilt={view === '3d'} height={TILE_H} onFail={fail} />
+            <TileMap course={course} tick={tick} zoom={zoom} tilt={view === '3d'} height={TILE_H} labels={!idle} onFail={fail} />
           </Suspense>
         ) : (
           <RoadSketch course={course} tick={tick} zoom={zoom} />

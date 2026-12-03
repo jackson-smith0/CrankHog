@@ -427,7 +427,7 @@ export const BARACK: PersonaPack = {
     id: 'barack',
     name: 'Barack',
     tagline: 'Let me be clear: yes, you can. Uh... eventually.',
-    voiceHint: { rate: 0.88, pitch: 0.94, preferVoices: ['Reed', 'Rocko', 'Daniel', 'Alex', 'Tom'] },
+    voiceHint: { rate: 0.88, pitch: 0.94, preferVoices: ['Reed', 'Rocko', 'Daniel', 'Alex', 'Tom'], naturalVoice: 'am_michael' },
   },
   lines: b.build(),
 }

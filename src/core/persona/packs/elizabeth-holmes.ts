@@ -426,7 +426,7 @@ export const ELIZABETH_HOLMES: PersonaPack = {
     id: 'elizabeth-holmes',
     name: 'Elizabeth Holmes',
     tagline: "One drop of effort, revolutionary numbers, and you'll never be allowed to see the data.",
-    voiceHint: { rate: 0.85, pitch: 0.6, preferVoices: ['Samantha', 'Karen', 'Ralph', 'Alex'] },
+    voiceHint: { rate: 0.85, pitch: 0.6, preferVoices: ['Samantha', 'Karen', 'Ralph', 'Alex'], naturalVoice: 'af_kore' },
   },
   lines: b.build(),
 }

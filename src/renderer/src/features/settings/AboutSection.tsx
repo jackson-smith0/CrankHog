@@ -58,6 +58,11 @@ export function AboutSection() {
           Saira (the Saira Project Authors) and Atkinson Hyperlegible Next (the Atkinson Hyperlegible Next Project Authors), both under the SIL Open Font License 1.1.
         </div>
       </Field>
+      <Field label="Natural voices">
+        <div className="pt-2 text-sm text-ink-dim">
+          Kokoro-82M (hexgrad, Apache-2.0), run with ONNX Runtime (Microsoft, MIT), with text handling adapted from kokoro-js (hexgrad, Apache-2.0). eSpeak NG (GPL-3) is downloaded with the voices and is not part of CrankHog.
+        </div>
+      </Field>
     </Section>
   )
 }

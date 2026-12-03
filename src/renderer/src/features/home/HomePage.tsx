@@ -4,10 +4,11 @@ import { Link } from '@tanstack/react-router'
 import { Battery, BatteryLow, BatteryMedium, Bike, Calendar, Flame, Gauge, Moon, Mountain, Sunrise, Trophy, Zap, type LucideIcon } from 'lucide-react'
 import { computeAchievements, computeStreaks, type AchievementIcon, type AchievementRide } from '@core/metrics/achievements'
 import { suggestNextWorkout } from '@core/workout/suggest'
+import { countdown } from '@core/home/countdown'
 import { activityGroup } from '@core/sport/group'
 import { dateKey, dateKeyToMs, todaysWorkout } from '@core/workout/schedule'
 import { listScheduled } from '../../plan/schedule-repo'
-import { nextEvent } from '../../plan/day-marks-repo'
+import { upcomingEvents } from '../../plan/day-marks-repo'
 import { BUILTINS } from '../../workouts/library'
 import type { InvokeRes } from '@shared/ipc/contract'
 import { currentProfile, DEFAULT_WEIGHT_KG, ftpHistory } from '../../db/athlete-repo'
@@ -17,6 +18,7 @@ import { cn } from '../../ui/cn'
 import { formatDate, formatDurationShort } from '../../ui/format'
 import { useNow } from '../../ui/useNow'
 import { HomeHero } from './HomeHero'
+import { HomeProgress } from '../progression/HomeProgress'
 
 const ICONS: Record<AchievementIcon, LucideIcon> = { bike: Bike, flame: Flame, zap: Zap, mountain: Mountain, trophy: Trophy, sunrise: Sunrise, moon: Moon, gauge: Gauge, calendar: Calendar }
 const RETEST_DAYS = 42
@@ -37,9 +39,9 @@ export function HomePage() {
 
   const data = useLiveQuery(async () => {
     const todayKey = dateKey(Date.now())
-    const [rides, ftp, profile, pmc, week, curve, schedule, event, todaysActivities] = await Promise.all([db().rides.toArray(), ftpHistory(), currentProfile(), pmcSeries(1), weeklyLoad(1), powerCurve(), listScheduled(todayKey, todayKey), nextEvent(Date.now()), db().activities.where('startedAt').aboveOrEqual(dateKeyToMs(todayKey)).toArray()])
+    const [rides, ftp, profile, pmc, week, curve, schedule, events, todaysActivities] = await Promise.all([db().rides.toArray(), ftpHistory(), currentProfile(), pmcSeries(1), weeklyLoad(1), powerCurve(), listScheduled(todayKey, todayKey), upcomingEvents(Date.now()), db().activities.where('startedAt').aboveOrEqual(dateKeyToMs(todayKey)).toArray()])
     const eftpW = curve.eftp.method === 'cp' ? Math.round(curve.eftp.ftpW) : null
-    return { rides, ftp, weightKg: profile?.weightKg ?? DEFAULT_WEIGHT_KG, today: pmc.at(-1) ?? null, week: week.at(-1) ?? null, eftpW, schedule, event, todaysActivities }
+    return { rides, ftp, weightKg: profile?.weightKg ?? DEFAULT_WEIGHT_KG, today: pmc.at(-1) ?? null, week: week.at(-1) ?? null, eftpW, schedule, events, todaysActivities }
   }, [])
 
   const derived = useMemo(() => {
@@ -58,7 +60,8 @@ export function HomePage() {
       hoursSinceLastRide: lastRide ? (now - lastRide.endedAt) / 3_600_000 : null,
     })
     const planned = todaysWorkout(data.schedule, data.rides, now, data.todaysActivities.map((a) => ({ id: a.id, startedAt: a.startedAt, group: activityGroup(a) })))
-    return { achievements, streaks: computeStreaks(rides, now), lastRide, suggestion, suggested: BUILTINS.find((w) => w.id === suggestion.workoutId) ?? null, planned }
+    // counted from today as of now, so a page left open past midnight moves on a day
+    return { achievements, streaks: computeStreaks(rides, now), lastRide, suggestion, suggested: BUILTINS.find((w) => w.id === suggestion.workoutId) ?? null, planned, countdown: countdown(data.events, dateKey(now)) }
   }, [data, now])
 
   const ftpNow = data?.ftp.at(-1) ?? null
@@ -70,7 +73,7 @@ export function HomePage() {
   return (
     <div className="mx-auto max-w-6xl px-4 md:px-8 pb-10">
       <div className="pt-12" />
-      <HomeHero rides={data?.rides ?? []} tsb={data?.today?.tsb ?? null} now={now} suggested={derived?.suggested ?? null} reason={derived?.suggestion.reason ?? null} today={derived?.planned ?? null} event={data?.event ?? null} />
+      <HomeHero rides={data?.rides ?? []} tsb={data?.today?.tsb ?? null} now={now} suggested={derived?.suggested ?? null} reason={derived?.suggestion.reason ?? null} today={derived?.planned ?? null} countdown={derived?.countdown ?? null} />
 
       <section className="grid grid-cols-2 gap-4 lg:grid-cols-4" aria-label="Your numbers">
         <Stat
@@ -103,6 +106,8 @@ export function HomePage() {
           note={derived ? `Best: ${derived.streaks.bestDays} days, ${derived.streaks.bestWeeks} weeks` : undefined}
         />
       </section>
+
+      <HomeProgress />
 
       {derived?.lastRide && (
         <Link

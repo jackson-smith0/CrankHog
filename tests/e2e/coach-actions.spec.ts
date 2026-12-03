@@ -75,6 +75,8 @@ function chatReply(user: string): string {
   // talks of a card and calls nothing, as models sometimes do
   if (q.startsWith('Easy spin today')) return "I'm proposing an easy spin today. Open the card and hit Apply."
   if (q.startsWith('Rest day tomorrow')) return 'Card is coming now. Apply it and tomorrow is off.'
+  // only mentions cards it isn't making: an earlier one, and none
+  if (q.startsWith('Can they both be A')) return 'Your pending card still demotes Placid to B. There is no card for both, so pick one.'
   // a local model cut off in the middle of its call
   if (q.startsWith('Swap my week')) return 'Here it is.\n```crankhog-tool\n{"tool":"propose_changes","input":{"summary":"Swap'
   if (q.startsWith('Squash tomorrow'))
@@ -246,6 +248,15 @@ test('a reply that talks of a card it never made gets its card, or the coach hea
   await expect(page.getByText('no card', { exact: true })).toHaveCount(0)
   await ask(page, 'Where is it?')
   expect(chats.at(-1)!.user).toContain('[App] Your last reply made no tool call, so the rider saw no card from it')
+
+  // a reply that only mentions a card it isn't making is left alone: no second request, no "Making the card…", no note after
+  const sent = chats.length
+  await ask(page, 'Can they both be A?')
+  await expect(page.getByText('Your pending card still demotes Placid to B. There is no card for both, so pick one.')).toBeVisible()
+  expect(chats.length).toBe(sent + 1)
+  await expect(page.getByTestId('coach-changes')).toHaveCount(cardsBefore)
+  await ask(page, 'Leave it then.')
+  expect(chats.at(-1)!.user).not.toContain('made no tool call')
 
   // a tool call cut off part way is a problem card that says so, not silence
   await ask(page, 'Swap my week around')

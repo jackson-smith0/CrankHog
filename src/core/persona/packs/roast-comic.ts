@@ -417,7 +417,7 @@ export const ROAST_COMIC: PersonaPack = {
     id: 'roast-comic',
     name: 'Roast Comic',
     tagline: 'Insult-comedy club energy. Roasts your effort, choices and excuses.',
-    voiceHint: { rate: 1.1, pitch: 1, preferVoices: ['Tom', 'Evan', 'Alex'] },
+    voiceHint: { rate: 1.1, pitch: 1, preferVoices: ['Tom', 'Evan', 'Alex'], naturalVoice: 'am_puck' },
   },
   lines: b.build(),
 }

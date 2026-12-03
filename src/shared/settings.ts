@@ -36,12 +36,22 @@ export const CoachPrefsSchema = z.object({
   profanity: z.preprocess((v) => (v === true ? 'unhinged' : v === false ? 'clean' : v), z.enum(['clean', 'mild', 'unhinged'])).default('clean'),
   voice: z.boolean().default(true),
   voiceName: z.string().max(120).nullable().default(null),
+  /** The Mac's own voices (Web Speech), or the natural voices downloaded in Settings → Coach (Kokoro; Mac app only). */
+  voiceEngine: z.enum(['mac', 'natural']).default('mac'),
+  /** The rider's natural voice (a Kokoro voice id); null lets each coach use its own. */
+  naturalVoice: z.string().max(40).nullable().default(null),
   rate: z.number().min(0.6).max(1.6).default(1.05),
   volume: z.number().min(0).max(1).default(0.9),
   /** Use AI-generated lines (quip packs / live lines) when an AI provider is set. */
   useAi: z.boolean().default(false),
   /** The ride-along panel where the coach bikes next to you: open, folded to a strip, or off. */
   rideAlong: z.enum(['open', 'minimized', 'off']).default('open'),
+  /**
+   * Where the coach rides, on the 3D road and the ride-along: beside the rider, at the rider's own average power for
+   * the ride (so they pull ahead of the coach when above it), at the workout's target (an easy pace on a free ride),
+   * or (on the 3D road) not at all.
+   */
+  onRoad: z.enum(['alongside', 'average', 'target', 'off']).default('alongside'),
   /** What every coach should know, in the rider's words: sent with each chat, debrief and fitness overview, whoever the coach is. */
   notes: z.string().max(4000).default(''),
 })
@@ -69,11 +79,30 @@ export const FanPrefsSchema = z.object({
   powerFull: z.number().min(0.5).max(2).default(1.2),
 })
 
+/**
+ * The full-window ride view's cockpit (the bar along the bottom): the big number in the middle, up to three metrics
+ * either side of it (HUD widget ids; null = the built-in choice), and what floats over the road.
+ */
+export const CockpitPrefsSchema = z.object({
+  centre: z.string().max(40).default('power3s'),
+  left: z.array(z.string().max(40)).max(3).nullable().default(null),
+  right: z.array(z.string().max(40)).max(3).nullable().default(null),
+  /** On a journey: the next 2 km of road, top right. */
+  roadAhead: z.boolean().default(true),
+  /** On a workout: the interval now, top centre. */
+  interval: z.boolean().default(true),
+  /** What a ride starts in: the view the last one ended in (the whole window, if it was), or the ride screen. */
+  startIn: z.enum(['last', 'screen']).default('last'),
+  /** Whether the last ride was in the whole window when it ended (or the rider last left or opened it). */
+  lastExpanded: z.boolean().default(false),
+})
+
 /** HUD tile layouts per ride view; null = the built-in preset. */
 export const HudPrefsSchema = z.object({
   free: z.array(z.string().max(40)).max(24).nullable().default(null),
   workout: z.array(z.string().max(40)).max(24).nullable().default(null),
   route: z.array(z.string().max(40)).max(24).nullable().default(null),
+  cockpit: CockpitPrefsSchema.default(CockpitPrefsSchema.parse({})),
 })
 
 /** Journeys: free rides and workouts go somewhere real (see src/core/journeys). */
@@ -174,9 +203,13 @@ export const AppSettingsSchema = z.object({
   weightUnit: z.enum(['kg', 'lb']).default('lb'),
   /** Light, dark, or follow macOS. The mini-HUD stays dark so it reads over video. */
   appearance: z.enum(['system', 'light', 'dark']).default('system'),
-  /** Upload finished (non-simulated) rides automatically. */
-  autoUpload: z.object({ strava: z.boolean().default(false), intervals: z.boolean().default(false) }).default({ strava: false, intervals: false }),
-  /** Bring completed activities (runs, swims, squash, outdoor rides) in from intervals.icu. Off until the rider turns it on. */
+  /**
+   * Upload finished (non-simulated) rides automatically. Both are on from the start (Ray's decisions, December 2026):
+   * nothing goes until the rider connects Strava or saves an intervals.icu key, and a rider who switched one off keeps
+   * their choice.
+   */
+  autoUpload: z.object({ strava: z.boolean().default(true), intervals: z.boolean().default(true) }).default({ strava: true, intervals: true }),
+  /** Bring completed activities (runs, swims, squash, outdoor rides) in from intervals.icu. On once the rider saves a key (1.6.4); off before. */
   intervalsSync: z.object({ activities: z.boolean().default(false) }).default({ activities: false }),
   /** Mirror planned training into a CrankHog calendar in Google (src/core/calendar-mirror). Turns on when the rider signs in with Google. */
   googleCalendar: z.object({ enabled: z.boolean().default(false) }).default({ enabled: false }),
@@ -193,6 +226,8 @@ export const AppSettingsSchema = z.object({
     .default({ text: DEFAULT_RIDE_DESCRIPTION, stats: [...DEFAULT_DESCRIPTION_STATS] }),
   /** The version whose What's new the rider last saw: null on a new install, and in versions before What's new existed. */
   whatsNewSeen: z.string().max(40).nullable().default(null),
+  /** One-time changes an update has already made to this device's settings, by id (src/renderer/src/stores/settings-upgrades.ts). */
+  upgrades: z.array(z.string().max(80)).max(100).default([]),
   trainer: TrainerPrefsSchema.default(TrainerPrefsSchema.parse({})),
   coach: CoachPrefsSchema.default(CoachPrefsSchema.parse({})),
   fueling: FuelingPrefsSchema.default(FuelingPrefsSchema.parse({})),
@@ -212,6 +247,7 @@ export type CoachPrefs = z.infer<typeof CoachPrefsSchema>
 export type FuelingPrefs = z.infer<typeof FuelingPrefsSchema>
 export type BeepPrefs = z.infer<typeof BeepPrefsSchema>
 export type HudPrefs = z.infer<typeof HudPrefsSchema>
+export type CockpitPrefs = z.infer<typeof CockpitPrefsSchema>
 export type FanPrefs = z.infer<typeof FanPrefsSchema>
 export type JourneyPrefs = z.infer<typeof JourneyPrefsSchema>
 export type UpdatePrefs = z.infer<typeof UpdatePrefsSchema>
@@ -225,25 +261,30 @@ export const DEFAULT_SETTINGS: AppSettings = AppSettingsSchema.parse({})
  * before AppSettingsSchema parses it (the schema itself stays a plain object,
  * since AppSettingsPatchSchema is built from its shape).
  *
- * Two jobs:
+ * Three jobs:
  *  - settings saved before speed and weight had their own units get them from
  *    `units`, so an imperial rider keeps mph and lb;
  *  - settings saved before `units` existed at all are pinned to metric, which
  *    is what they were shown at the time. Without this they would inherit the
  *    schema's new imperial default, and a rider who never touched the setting
- *    would come back to a different app.
+ *    would come back to a different app;
+ *  - a coach saved before `coach.onRoad` existed keeps riding the ride-along at
+ *    the target pace, as it did then (a race to win); new installs get the
+ *    coach alongside.
  */
 export function migrateStoredSettings(raw: unknown): unknown {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return raw
   const r = raw as Record<string, unknown>
   const units = r.units === 'metric' || r.units === 'imperial' ? r.units : 'metric'
   const imperial = units === 'imperial'
+  const coach = r.coach !== null && typeof r.coach === 'object' && !Array.isArray(r.coach) ? (r.coach as Record<string, unknown>) : null
   return {
     ...r,
     units,
     // anything unrecognised falls back to the preset, rather than failing the whole file
     speedUnit: r.speedUnit === 'kmh' || r.speedUnit === 'mph' ? r.speedUnit : imperial ? 'mph' : 'kmh',
     weightUnit: r.weightUnit === 'kg' || r.weightUnit === 'lb' ? r.weightUnit : imperial ? 'lb' : 'kg',
+    ...(coach && coach.onRoad === undefined ? { coach: { ...coach, onRoad: 'target' } } : {}),
   }
 }
 

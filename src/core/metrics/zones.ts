@@ -144,14 +144,3 @@ export class TimeInZones {
     this.outside = 0
   }
 }
-
-/** Sweet-spot band as fractions of FTP (84–97 %). */
-export const SWEET_SPOT = { lo: 0.84, hi: 0.97 } as const
-
-/**
- * True when an intensity (a fraction of FTP, 0.9 = 90 %) is in the sweet spot,
- * 84–97 % FTP inclusive.
- */
-export function sweetSpot(fraction: number): boolean {
-  return fraction >= SWEET_SPOT.lo && fraction <= SWEET_SPOT.hi
-}

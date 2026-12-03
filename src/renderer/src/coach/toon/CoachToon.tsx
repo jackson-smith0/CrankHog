@@ -94,7 +94,7 @@ function parts(svg: SVGSVGElement) {
     shoeFar: one<SVGEllipseElement>('shoe-far'),
     tie: one<SVGPathElement>('tie'),
     head: one<SVGGElement>('head'),
-    jaw: one<SVGImageElement>('jaw'),
+    jaw: one<SVGGElement>('jaw'),
   }
 }
 type Parts = ReturnType<typeof parts>
@@ -121,7 +121,7 @@ function apply(els: Parts, p: ToonPose, tie: ToonTie): void {
     'transform',
     `translate(${NECK.x} ${(NECK.y + p.headLift).toFixed(2)}) rotate(${p.headRot.toFixed(2)}) scale(${p.headScale.toFixed(3)}) translate(${-NECK.x} ${-NECK.y})`,
   )
-  els.jaw?.setAttribute('y', (HEAD_Y + p.jaw * JAW_DROP).toFixed(2))
+  els.jaw?.setAttribute('transform', `translate(0 ${(p.jaw * JAW_DROP).toFixed(2)})`)
 }
 
 export interface CoachToonProps {
@@ -151,12 +151,21 @@ export interface CoachToonProps {
 }
 
 /** The coach caricature: a photo bobblehead riding a little bike, talking along with its lines. */
+/** Head pictures loaded and decoded, held so the browser keeps them ready: one per picture for the whole session. */
+const decoded = new Map<string, HTMLImageElement>()
+function keepDecoded(src: string): void {
+  if (decoded.has(src)) return
+  const img = new Image()
+  img.src = src
+  void img.decode().catch(() => undefined)
+  decoded.set(src, img)
+}
+
 export function CoachToon({ heads, setKey, tie = DEFAULT_TIE, lineKey, text, speaking, words = 0, enter = false, leaving = false, cadence, height = 96, label, className }: CoachToonProps) {
   const reduced = useReducedMotion()
   const [motion] = useState(() => new ToonMotion({ enter }))
   const svgRef = useRef<SVGSVGElement>(null)
   const headIndex = headForLine(setKey, lineKey, heads.length)
-  const head = heads[headIndex] ?? heads[0]
 
   useEffect(() => {
     if (lineKey !== null) motion.lineFor(lineKey, performance.now(), text)
@@ -169,11 +178,11 @@ export function CoachToon({ heads, setKey, tie = DEFAULT_TIE, lineKey, text, spe
     if (leaving) motion.leave(performance.now())
   }, [motion, leaving])
 
-  // every head ready before its turn, so a swap never flashes empty
+  // every head decoded before its turn, and kept so (see `decoded`), so a swap never shows the toon headless
   useEffect(() => {
     for (const h of heads) {
-      new Image().src = h.head
-      new Image().src = h.jaw
+      keepDecoded(h.head)
+      keepDecoded(h.jaw)
     }
   }, [heads])
 
@@ -264,19 +273,16 @@ export function CoachToon({ heads, setKey, tie = DEFAULT_TIE, lineKey, text, spe
           <path d={`M${NECK.x} 84 l-3 -1.6 l6 -1.6 l-6 -1.6 l6 -1.6 l-3 -1.6`} stroke={INK.spring} strokeWidth={1.4} fill="none" strokeLinejoin="round" />
 
           <g data-part="head">
-            {head && (
-              <>
-                <image href={head.head} x={NECK.x - HEAD / 2} y={HEAD_Y} width={HEAD} height={HEAD} />
-                <image
-                  data-part="jaw"
-                  href={head.jaw}
-                  x={NECK.x - HEAD / 2}
-                  y={HEAD_Y}
-                  width={HEAD}
-                  height={HEAD}
-                />
-              </>
-            )}
+            {/* every head of the set drawn, only this line's shown: swapping one picture's address made the browser
+                load it again, and the toon rode headless until it had (for seconds, with the 3D view busy) */}
+            {heads.map((h, i) => (
+              <image key={h.head} href={h.head} x={NECK.x - HEAD / 2} y={HEAD_Y} width={HEAD} height={HEAD} visibility={i === headIndex ? 'visible' : 'hidden'} />
+            ))}
+            <g data-part="jaw">
+              {heads.map((h, i) => (
+                <image key={h.jaw} href={h.jaw} x={NECK.x - HEAD / 2} y={HEAD_Y} width={HEAD} height={HEAD} visibility={i === headIndex ? 'visible' : 'hidden'} />
+              ))}
+            </g>
           </g>
         </g>
       </svg>

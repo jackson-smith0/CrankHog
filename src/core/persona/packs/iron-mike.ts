@@ -430,7 +430,7 @@ export const IRON_MIKE: PersonaPack = {
     id: 'iron-mike',
     name: 'Iron Mike',
     tagline: 'Baddest man on the planet, pigeon lover, ear-biter. Everybody hath a plan until the interval punches back.',
-    voiceHint: { rate: 1.05, pitch: 1.3, preferVoices: ['Rocko', 'Reed', 'Junior', 'Fred', 'Alex'] },
+    voiceHint: { rate: 1.05, pitch: 1.3, preferVoices: ['Rocko', 'Reed', 'Junior', 'Fred', 'Alex'], naturalVoice: 'am_echo' },
   },
   lines: b.build(),
 }

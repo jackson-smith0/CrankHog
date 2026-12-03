@@ -13,6 +13,7 @@ import type { SessionWorkout } from '@core/multisport/model'
 import { groupOfFitSport, type SportGroup } from '@core/sport/group'
 import type { Effort } from '@core/sport/load'
 import type { SyncEntry } from '@core/cloud/plan'
+import type { RideScoreRow } from '@core/progression/ride-score'
 
 export interface StoredWorkout {
   id: string
@@ -45,7 +46,8 @@ export interface ProfileEntry {
   id?: number
   /** Effective from (epoch ms). The latest entry at or before a date applies. */
   from: number
-  weightKg: number
+  /** Unset until the rider enters one (older versions stored the 75 kg default here). */
+  weightKg?: number
   lthr?: number
   maxHr?: number
   restHr?: number
@@ -57,6 +59,8 @@ export interface ProfileEntry {
   swimCssSPer100m?: number
   heightCm?: number
   birthYear?: number
+  /** Which W/kg rider standards the power skills chart ranks against. */
+  sex?: 'female' | 'male'
 }
 
 /** Where an activity came from. Rows from before 1.1 have none and came from a FIT file. */
@@ -136,6 +140,7 @@ export class CrankHogDb extends Dexie {
   dayMarks!: EntityTable<DayMark, 'id'>
   sessionWorkouts!: EntityTable<SessionWorkout, 'id'>
   syncState!: EntityTable<SyncStateRow, 'id'>
+  rideScores!: EntityTable<RideScoreRow, 'rideId'>
 
   // The database name keeps the old brand for the same reason the app://
   // origin does (app-protocol.ts): renaming it would orphan every ride ever
@@ -193,6 +198,12 @@ export class CrankHogDb extends Dexie {
     // v7: cloud sync's state (src/renderer/src/cloud). Added alongside; nothing else changes.
     this.version(7).stores({
       syncState: 'id, kind',
+    })
+    // v8: each ride's progression score (src/core/progression/ride-score.ts).
+    // A derived cache, rebuilt from rideStreams when missing or stale, so it
+    // is never backed up or synced, and needs no upgrade.
+    this.version(8).stores({
+      rideScores: 'rideId',
     })
   }
 }

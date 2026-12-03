@@ -369,7 +369,7 @@ export const TRUMP: PersonaPack = {
     id: 'trump',
     name: 'The Donald',
     tagline: 'Tremendous watts, the best intervals and a nickname for every excuse. Believe me.',
-    voiceHint: { rate: 0.96, pitch: 0.9, preferVoices: ['Alex', 'Tom', 'Aaron', 'Fred'] },
+    voiceHint: { rate: 0.96, pitch: 0.9, preferVoices: ['Alex', 'Tom', 'Aaron', 'Fred'], naturalVoice: 'am_eric' },
   },
   lines: b.build(),
 }

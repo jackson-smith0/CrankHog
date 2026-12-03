@@ -2,8 +2,10 @@ import { BrowserWindow, shell } from 'electron'
 import { join } from 'node:path'
 import type { AppSettings } from '@shared/settings'
 import { env } from '../env'
+import { emit } from '../ipc/register'
 import { APP_ORIGIN, isAllowedNavigation } from './navigation'
 import { followTheme, windowBackground } from './theme'
+import { windowShownReporter } from './window-shown'
 
 export function createMainWindow(appearance: () => AppSettings['appearance']): BrowserWindow {
   const win = new BrowserWindow({
@@ -31,8 +33,23 @@ export function createMainWindow(appearance: () => AppSettings['appearance']): B
   const stopFollowing = followTheme(win, appearance)
   win.on('closed', stopFollowing)
 
+  // the page always counts as visible (backgroundThrottling), so it's told when nobody can see it: the 3D view rests.
+  // Where a change never comes (Linux with no window manager can't minimize), the page goes on as it was told last
+  const shown = windowShownReporter(
+    () => (win.isDestroyed() ? null : win.isVisible() && !win.isMinimized()),
+    (s) => emit(win.webContents, 'window.shown', { shown: s }),
+  )
+  win.on('minimize', shown.changed)
+  win.on('restore', shown.changed)
+  win.on('hide', shown.changed)
+  win.on('show', shown.changed)
+  win.webContents.on('did-finish-load', shown.loaded)
+
   win.once('ready-to-show', () => {
     if (!env.isTest || process.env.CRANKHOG_SHOW === '1') win.show()
+    // a page that loaded before the window first showed was told it can't be seen: it hears otherwise now, even
+    // where showing a window says nothing of it
+    shown.changed()
   })
 
   // No in-app navigation away from the app; external links open in the browser.

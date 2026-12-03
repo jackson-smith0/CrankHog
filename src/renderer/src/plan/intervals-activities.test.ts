@@ -6,7 +6,7 @@ import type { CrankHogBridge } from '@shared/ipc/contract'
 import { db } from '../db/db'
 import { settingsStore } from '../stores/settings'
 import { removeActivity } from './activities-repo'
-import { FIRST_SYNC_DAYS, RESYNC_DAYS, lastActivitySync, syncIfOn, syncIntervalsActivities } from './intervals-activities'
+import { FIRST_SYNC_DAYS, RESYNC_DAYS, lastActivitySync, lookbackDays, startActivitySync, syncIfOn, syncIntervalsActivities } from './intervals-activities'
 
 const invoke = vi.fn()
 const NOW = new Date(2026, 10, 18, 21).getTime()
@@ -90,5 +90,36 @@ describe('syncIfOn', () => {
       throw new Error('offline')
     })
     expect(await syncIfOn(NOW)).toBeNull()
+  })
+})
+
+describe('how far back a sync looks', () => {
+  const DAY = 86_400_000
+  const last = (at: number) => ({ added: 0, updated: 0, removed: 0, fromStrava: 0, at })
+
+  it('looks back 90 days the first time and when turned on, and two weeks, or to the last sync, after', () => {
+    expect(lookbackDays(undefined, NOW)).toBe(90)
+    expect(lookbackDays(last(NOW - 3_600_000), NOW)).toBe(14)
+    expect(lookbackDays(last(NOW - 3_600_000), NOW, true)).toBe(90)
+    // CrankHog shut for three weeks: back to the day before the last sync
+    expect(lookbackDays(last(NOW - 20.5 * DAY), NOW)).toBe(22)
+    expect(lookbackDays(last(NOW - 200 * DAY), NOW)).toBe(90)
+  })
+
+  it('brings in the last 90 days when the rider turns it on, though it has synced before', async () => {
+    respond([])
+    settingsStore.setState({ ...settingsStore.getState(), intervalsSync: { activities: true } })
+    await syncIntervalsActivities(Date.now())
+    settingsStore.setState({ ...settingsStore.getState(), intervalsSync: { activities: false } })
+    const stop = startActivitySync()
+    try {
+      invoke.mockClear()
+      settingsStore.setState({ ...settingsStore.getState(), intervalsSync: { activities: true } })
+      await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith('intervals.activities', expect.anything()))
+      const [, req] = invoke.mock.calls.find(([c]) => c === 'intervals.activities')!
+      expect(req).toEqual({ oldest: addDays(dateKey(Date.now()), -FIRST_SYNC_DAYS), newest: dateKey(Date.now()) })
+    } finally {
+      stop()
+    }
   })
 })

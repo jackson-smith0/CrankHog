@@ -14,6 +14,18 @@ const rec = (t: number): RideRecord => ({
 })
 
 describe('JournalStore', () => {
+  it('says a ride is on while its journal is open (the natural voices stay loaded then)', () => {
+    const store = new JournalStore(dir())
+    expect(store.riding).toBe(false)
+    store.begin('ride-abc123', meta('ride-abc123'))
+    expect(store.riding).toBe(true)
+    store.close('ride-abc123')
+    expect(store.riding).toBe(false)
+    store.begin('ride-def456', meta('ride-def456'))
+    store.closeAll()
+    expect(store.riding).toBe(false)
+  })
+
   it('appends idempotently by sequence number', () => {
     const store = new JournalStore(dir())
     store.begin('ride-abc123', meta('ride-abc123'))

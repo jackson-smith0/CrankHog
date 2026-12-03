@@ -18,6 +18,40 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
   {
+    version: '1.6.3',
+    title: 'Rides go to intervals.icu on their own once your key is saved.',
+    points: [
+      'Auto-upload to intervals.icu is now on. If you had a key saved, this update switched it on; to upload by hand, turn it off in Settings → Integrations → intervals.icu.',
+      'Saving an intervals.icu key turns it on, the way connecting Strava does. Completed activities is left as you set it.',
+    ],
+  },
+  {
+    version: '1.6.2',
+    title: 'Signing in on another device keeps your settings, and Home counts down to every race.',
+    points: [
+      "Signing in could switch off intervals.icu activities and uploads on a Mac. Now the settings you chose are kept. If yours went off, turn them back on in Settings → Integrations.",
+      'Home counts down to every race ahead, nearest first, and always shows your next A race.',
+      'The coach chat no longer says "Making the card…" under a reply that only mentions an earlier card.',
+    ],
+  },
+  {
+    version: '1.6.1',
+    title: 'The 3D view gives its memory back when a ride ends.',
+    points: [
+      'In 1.6.0, every ride in 3D, and every switch between the 3D and Map tabs, kept the old view in memory until you quit CrankHog. Now it is freed when the view closes, so long days of riding stay light.',
+    ],
+  },
+  {
+    version: '1.6.0',
+    title: 'Ride in 3D behind your own rider, hear your coach in a natural voice, and see your training levels.',
+    points: [
+      'The ride panel opens on a 3D road: you and your coach on the real road, with bridges and photos from above. Press F to fill the window.',
+      'With Journeys off, a ride goes along a famous road just for the view and keeps nothing of it. Settings → Journeys → Unless I pick → No map keeps the map off.',
+      'Settings → Coach → Voices: download the natural voices once (179 MB) and every coach line sounds like a person, made on your Mac.',
+      'Fitness: training levels from endurance to sprint, and power skills on the Allen and Coggan standards. Workout cards say how hard each one is for you.',
+    ],
+  },
+  {
     version: '1.5.0',
     title: 'Sign in to have everything on every device, and ride with your friends.',
     points: [

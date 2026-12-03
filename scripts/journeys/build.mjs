@@ -10,12 +10,14 @@
 //     data, © OpenStreetMap contributors, ODbL.
 //   - OpenTopoData's NASA SRTM 30 m dataset for elevation: public domain.
 //   - Nominatim (OpenStreetMap) reverse geocoding to find where a border crosses the road.
+//   - Overpass (OpenStreetMap) for the bridges along it (bridges.mjs).
 // Every response is cached under scripts/journeys/.cache (git-ignored), and the
 // requests are spaced out to stay well inside each service's usage policy.
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { decodePolyline, describeBridges, findBridges, gainOf, layBridges } from './bridges.mjs'
 import { DROPS, GRAND } from './catalogue.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -207,29 +209,12 @@ async function build(def, kind) {
   milestones.sort((a, b) => a.m - b.m)
   const cum = cumulative(line)
   const lengthM = cum.at(-1)
-  const ele = await elevations(resample(line, cum, stepM))
-  // climbing, on a lightly smoothed profile and ignoring wiggles under 5 m: on steep
-  // hillsides the 30 m SRTM grid samples the slope beside the road, not the road
-  const win = Math.max(1, Math.round(250 / stepM))
-  const smooth = ele.map((_, i) => {
-    const a = Math.max(0, i - win)
-    const b = Math.min(ele.length - 1, i + win)
-    let sum = 0
-    for (let k = a; k <= b; k++) sum += ele[k]
-    return sum / (b - a + 1)
-  })
-  let gain = 0
-  let low = smooth[0]
-  let high = smooth[0]
-  for (const e of smooth) {
-    if (e > high) high = e
-    if (high - e > 5) {
-      gain += high - low
-      low = high = e
-    }
-    if (e < low) low = high = e
-  }
-  gain += high - low
+  // SRTM has no bridges (under one it reads the water or the valley floor): each is laid straight across (bridges.mjs)
+  const road = decodePolyline(encodePolyline(line))
+  const laid = layBridges(await elevations(resample(line, cum, stepM)), stepM, await findBridges(road), lengthM)
+  const { ele } = laid
+  const bridges = await describeBridges(road, laid.bridges)
+  const gain = gainOf(ele, stepM)
   const data = {
     v: 1,
     id: def.id,
@@ -242,6 +227,7 @@ async function build(def, kind) {
     gainM: Math.round(gain),
     line: encodePolyline(line),
     ele: { stepM, m: ele.map((e) => Math.round(e)) },
+    bridges,
     milestones,
   }
   writeFileSync(join(OUT, `${def.id}.json`), JSON.stringify(data))

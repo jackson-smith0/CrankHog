@@ -421,7 +421,7 @@ export const DRILL_SERGEANT: PersonaPack = {
     id: 'drill-sergeant',
     name: 'Drill Sergeant',
     tagline: 'Yells cadence, hates excuses, praises grudgingly.',
-    voiceHint: { rate: 1.15, pitch: 0.9, preferVoices: ['Fred', 'Ralph', 'Alex'] },
+    voiceHint: { rate: 1.15, pitch: 0.9, preferVoices: ['Fred', 'Ralph', 'Alex'], naturalVoice: 'am_fenrir' },
   },
   lines: b.build(),
 }

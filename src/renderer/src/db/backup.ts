@@ -163,8 +163,10 @@ export async function restoreBackup(zip: Uint8Array): Promise<RestoreResult> {
     .filter((n) => n.startsWith('streams/') && n.endsWith('.json'))
     .map((n) => decodeStreams(JSON.parse(strFromU8(files[n]!)) as Record<string, unknown>))
 
-  await d.transaction('rw', [d.rides, d.rideStreams, d.workouts, d.ftpHistory, d.profile, d.kv, d.routes, d.routeRides, d.journeys, d.schedule, d.plans, d.activities, d.dayMarks, d.sessionWorkouts], async () => {
+  await d.transaction('rw', [d.rides, d.rideStreams, d.workouts, d.ftpHistory, d.profile, d.kv, d.routes, d.routeRides, d.journeys, d.schedule, d.plans, d.activities, d.dayMarks, d.sessionWorkouts, d.rideScores], async () => {
     await d.rides.bulkPut(rides as never[])
+    // restored rides are scored again from their streams (the scores are never backed up)
+    await d.rideScores.bulkDelete((rides as { id: string }[]).map((r) => r.id))
     await d.rideStreams.bulkPut(streams)
     await d.workouts.bulkPut(workouts as never[])
     await d.ftpHistory.bulkPut(ftpHistory as never[])

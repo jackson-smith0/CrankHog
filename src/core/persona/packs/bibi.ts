@@ -365,7 +365,7 @@ export const BIBI: PersonaPack = {
     id: 'bibi',
     name: 'Bibi',
     tagline: 'Grand podium oratory, dramatic pauses and a chart for every interval.',
-    voiceHint: { rate: 0.88, pitch: 0.9, preferVoices: ['Daniel', 'Alex', 'Tom'] },
+    voiceHint: { rate: 0.88, pitch: 0.9, preferVoices: ['Daniel', 'Alex', 'Tom'], naturalVoice: 'bm_george' },
   },
   lines: b.build(),
 }

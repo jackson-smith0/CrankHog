@@ -47,7 +47,8 @@ function NoBluetoothNotice() {
       <div className="space-y-1">
         <p className="font-semibold">This browser can't talk to Bluetooth trainers or heart-rate straps.</p>
         <p className="text-ink-dim">
-          iPhone and iPad browsers don't offer Web Bluetooth. To ride with your trainer, use Chrome on Android, Chrome or Edge on a computer, or the Mac app. Workouts, history
+          Safari, Firefox and every iPhone and iPad browser leave out Web Bluetooth. To ride with your trainer, use Chrome or Edge on a computer, Chrome on Android, or the
+          Mac app. Workouts, history
           and the rest still work here, or{' '}
           <button type="button" onClick={() => setDemoMode(true)} className="text-accent underline underline-offset-2">
             try demo mode

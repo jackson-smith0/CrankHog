@@ -176,6 +176,7 @@ export async function startCloudSync(): Promise<void> {
     }
     if (any) schedule(AFTER_CHANGE_MS)
   })
+  // in place before startCloudSync resolves: the one-time settings upgrades run then (main.tsx) and count on it
   let riderHash = hashValue(riderSettings(settingsStore.getState()))
   settingsStore.subscribe((s) => {
     const h = hashValue(riderSettings(s))

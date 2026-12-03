@@ -413,7 +413,7 @@ export const THE_OVERLORD: PersonaPack = {
     id: 'the-overlord',
     name: 'The Overlord',
     tagline: "Supreme ruler of the People's Republic of Pain. The Ministry of Watts is watching.",
-    voiceHint: { rate: 0.85, pitch: 0.7, preferVoices: ['Daniel', 'Oliver', 'Alex'] },
+    voiceHint: { rate: 0.85, pitch: 0.7, preferVoices: ['Daniel', 'Oliver', 'Alex'], naturalVoice: 'bm_fable' },
   },
   lines: b.build(),
 }

@@ -102,6 +102,22 @@ describe('athleteContext', () => {
     expect(c.calendar[0]?.date).toBe('2026-11-03 Tue')
   })
 
+  it('adds training levels and power skills when any ride counts, and leaves them out otherwise', () => {
+    expect(parse(athleteContext(input())).trainingLevels).toBeUndefined()
+    const levels = { endurance: 4.06, tempo: 3, sweetSpot: 5.5, threshold: 5.44, vo2max: 4, anaerobic: 1, sprint: 2 }
+    const graceDays = { endurance: 10, tempo: 10, sweetSpot: 10, threshold: 10, vo2max: -3, anaerobic: 10, sprint: 10 }
+    const c = parse(athleteContext(input({ progression: { levels, graceDays, powerSkills: { standards: "women's", sprint: 'Fair', attack: 'Good', climb: 'Good', riderType: 'all-rounder' } } })))
+    expect(c.trainingLevels?.levels.threshold).toBe(5.4)
+    expect(c.trainingLevels?.slipping).toEqual(['vo2max'])
+    expect(c.trainingLevels?.powerSkills).toMatchObject({ standards: "women's", climb: 'Good' })
+  })
+
+  it('gives the rider’s sex when they have chosen standards, and nothing made up when not', () => {
+    expect(parse(athleteContext(input())).athlete.sex).toBeUndefined()
+    const base = input()
+    expect(parse(athleteContext({ ...base, profile: { ...base.profile!, sex: 'female' } })).athlete.sex).toBe('female')
+  })
+
   it('gives the athlete as of today', () => {
     const c = parse(athleteContext(input()))
     expect(c.athlete).toMatchObject({ ftpW: 255, eftpW: 258, weightKg: 75, wPerKg: 3.4, age: 46, lthr: 168, runThresholdPace: '4:30/km', swimCss: '1:45/100m' })

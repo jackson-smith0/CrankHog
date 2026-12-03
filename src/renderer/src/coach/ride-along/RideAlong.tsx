@@ -78,7 +78,7 @@ export function RideAlong({ switcher = null }: { switcher?: ReactNode }) {
         size="iconSm"
         variant="ghost"
         onClick={() => setMode(mode === 'open' ? 'minimized' : 'open')}
-        aria-label={mode === 'open' ? 'Minimize ride-along' : 'Show ride-along'}
+        aria-label={mode === 'open' ? 'Minimize the 2D ride-along' : 'Show the 2D ride-along'}
         aria-expanded={mode === 'open'}
         data-testid="ride-along-toggle"
       >
@@ -88,10 +88,10 @@ export function RideAlong({ switcher = null }: { switcher?: ReactNode }) {
   )
 
   return (
-    <section className="rounded-2xl border border-line bg-panel" aria-label="Ride-along" data-testid="ride-along" data-mode={mode} data-snap>
+    <section className="rounded-2xl border border-line bg-panel" aria-label="2D ride-along" data-testid="ride-along" data-mode={mode} data-snap>
       <div className="flex items-center justify-between gap-3 px-4 pt-2">
         <div className="flex min-w-0 items-center gap-2">
-          {switcher ? <div data-snap-hide>{switcher}</div> : <span className="eyebrow text-ink-faint">Ride-along</span>}
+          {switcher ? <div data-snap-hide>{switcher}</div> : <span className="eyebrow text-ink-faint">2D ride-along</span>}
           <GapReadout name={meta.name} ftpW={ftpW} />
         </div>
         {controls}

@@ -3,7 +3,9 @@ import { Check, Pencil, Plus, Volume2 } from 'lucide-react'
 import { MAX_CUSTOM_COACHES, customCoachMeta, instructionsProblem, isCustomCoachId, previewLine, type CustomCoach } from '@core/coach'
 import { PROFESSIONAL, type CoachLine, type CoachTrigger, type PersonaMeta } from '@core/persona'
 import type { BeepPrefs, CoachPrefs, FuelingPrefs } from '@shared/settings'
-import { listVoices, onVoicesChanged, resolveVoice, speak } from '../../audio/tts'
+import { kokoroVoice } from '@core/voice/kokoro-voices'
+import { listVoices, naturalVoiceFor, onVoicesChanged, resolveVoice, speak } from '../../audio/tts'
+import { useNaturalVoices, warmNaturalVoices } from '../../audio/natural-voices'
 import { PersonaAvatar } from '../../coach/PersonaAvatar'
 import { aiReady } from '../../coach/quips'
 import { watchdogMs } from '../../coach/speech-queue'
@@ -18,6 +20,7 @@ import { availablePacks } from '../../coach/available'
 import { useCoachPack, useCustomCoaches, useLinesStatus } from '../../coach/custom'
 import { CustomCoachDialog } from './CustomCoachDialog'
 import { Segmented, type SegmentedOption } from '../../ui/Segmented'
+import { NaturalVoiceSelect, VoiceEngineField } from './NaturalVoices'
 
 const SPICE: readonly { label: string; hint: string }[] = [
   { label: 'Gentle', hint: 'Encouragement with a wink.' },
@@ -38,9 +41,16 @@ const PROFANITY_HINT: Record<CoachPrefs['profanity'], string> = {
 }
 
 const RIDE_ALONG: SegmentedOption<CoachPrefs['rideAlong']>[] = [
-  { value: 'open', label: 'Show', hint: 'You and your coach on a little road, the coach pacing at your target.' },
+  { value: 'open', label: 'Show', hint: 'You and your coach on a little road.' },
   { value: 'minimized', label: 'Folded', hint: 'A one-line strip with the gap and the mute button.' },
   { value: 'off', label: 'Off', hint: 'Coach lines go back to the cue banner.' },
+]
+
+const ON_ROAD: SegmentedOption<CoachPrefs['onRoad']>[] = [
+  { value: 'alongside', label: 'Beside you', hint: 'Right next to you the whole ride.' },
+  { value: 'average', label: 'Your average', hint: 'Holding your average power for the ride: above it you pull away, below it they do.' },
+  { value: 'target', label: 'The target', hint: "Holding the workout's target (an easy pace on a free ride): push harder and you drop them." },
+  { value: 'off', label: 'Not shown', hint: 'No coach on the 3D road. The 2D ride-along still has them beside you.' },
 ]
 
 function PersonaTile({ meta, selected, onPick, sub }: { meta: PersonaMeta; selected: boolean; onPick: () => void; sub?: string }) {
@@ -108,6 +118,12 @@ export function CoachSection() {
 
   const [voices, setVoices] = useState(() => listVoices())
   useEffect(() => onVoicesChanged(() => setVoices(listVoices())), [])
+  const voicesStatus = useNaturalVoices((s) => s)
+  const naturalOn = c.voiceEngine === 'natural' && voicesStatus.state === 'ready'
+  // load the voice engine now, so "Hear a sample" doesn't wait for it
+  useEffect(() => {
+    if (naturalOn) warmNaturalVoices()
+  }, [naturalOn])
 
   // "Use AI" only makes sense once a provider is set up (Settings → AI)
   const [ai, setAi] = useState(false)
@@ -131,6 +147,8 @@ export function CoachSection() {
   const [editing, setEditing] = useState<CustomCoach | 'new' | null>(null)
   const meta = persona.meta
   const personaVoice = resolveVoice(voices, null, meta.voiceHint)
+  const naturalVoice = naturalOn ? naturalVoiceFor(c, meta.voiceHint) : null
+  const voiceLabel = naturalVoice ? kokoroVoice(naturalVoice)!.name : (c.voiceName ?? personaVoice?.name ?? 'system default')
   const shown = sample?.personaId === meta.id ? sample : null
   const spice = SPICE[c.spice - 1] ?? SPICE[2]!
 
@@ -203,7 +221,7 @@ export function CoachSection() {
             )}
             <div className="min-w-0">
               <div className="font-semibold">{meta.name}</div>
-              <div className="text-xs text-ink-dim">Voice: {c.voiceName ?? personaVoice?.name ?? 'system default'}</div>
+              <div className="text-xs text-ink-dim">Voice: {voiceLabel}</div>
             </div>
             <Button size="sm" className="ml-auto" onClick={preview} data-testid="coach-preview">
               <Volume2 className="size-3.5" /> Hear a sample
@@ -227,8 +245,11 @@ export function CoachSection() {
         <Field label="Profanity" hint={persona === PROFESSIONAL ? 'Professional never swears, whatever you pick.' : PROFANITY_HINT[c.profanity]}>
           <Segmented ariaLabel="Profanity" value={c.profanity} options={PROFANITY} onChange={(v) => set({ profanity: v })} />
         </Field>
-        <Field label="Ride-along" hint="A little road on the ride screen where your coach bikes next to you and says their lines. Ease off and they ride away; push and you drop them. You can fold it during a ride.">
-          <Segmented ariaLabel="Ride-along" value={c.rideAlong} options={RIDE_ALONG} onChange={(v) => set({ rideAlong: v })} />
+        <Field label="2D ride-along" hint="A little flat road on the ride screen where your coach bikes with you and says their lines. You can fold it during a ride.">
+          <Segmented ariaLabel="2D ride-along" value={c.rideAlong} options={RIDE_ALONG} onChange={(v) => set({ rideAlong: v })} />
+        </Field>
+        <Field label="Where the coach rides" hint="On the 3D road and in the 2D ride-along.">
+          <Segmented ariaLabel="Where the coach rides" value={c.onRoad} options={ON_ROAD} onChange={(v) => set({ onRoad: v })} />
         </Field>
         <Field
           label="Notes for every coach"
@@ -243,27 +264,39 @@ export function CoachSection() {
         )}
       </Section>
 
-      <Section title="Voice" description="Spoken with your Mac's built-in voices; nothing leaves this Mac. Press C or the mute button during a ride to mute. Safety prompts still come through.">
+      <Section title="Voice" description="Spoken on this Mac; nothing leaves it. Press C or the mute button during a ride to mute. Safety prompts still come through.">
         <Field label="Speak lines">
           <Switch checked={c.voice} onChange={(v) => set({ voice: v })} label={c.voice ? 'On' : 'Text only'} />
         </Field>
-        <Field label="Voice" hint={`${meta.name} picks its favourite from the voices on this Mac unless you choose one.`}>
-          <div className="flex items-center gap-2">
-            <Select aria-label="Voice" className="min-w-0 max-w-sm flex-1" value={c.voiceName ?? ''} onChange={(e) => set({ voiceName: e.target.value || null })}>
-              <option value="">Persona default{personaVoice ? ` (${personaVoice.name})` : ''}</option>
-              {c.voiceName && !voices.some((v) => v.name === c.voiceName) && <option value={c.voiceName}>{c.voiceName} (not installed)</option>}
-              {voices.map((v) => (
-                <option key={v.voiceURI} value={v.name}>
-                  {v.name} ({v.lang})
-                </option>
-              ))}
-            </Select>
-            <Button size="sm" onClick={preview}>
-              <Volume2 className="size-3.5" /> Test
-            </Button>
-          </div>
-          {voices.length === 0 && <div className="mt-2 text-xs text-ink-faint">No voices listed yet; macOS loads them on first use.</div>}
-        </Field>
+        <VoiceEngineField engine={c.voiceEngine} status={voicesStatus} onEngine={(voiceEngine) => set({ voiceEngine })} />
+        {naturalOn ? (
+          <Field label="Voice" hint={`${meta.name} has a natural voice of its own unless you choose one for every coach.`}>
+            <div className="flex items-center gap-2">
+              <NaturalVoiceSelect value={c.naturalVoice} coachName={meta.name} hint={meta.voiceHint} macFallback={personaVoice?.name ?? null} onChange={(naturalVoice) => set({ naturalVoice })} />
+              <Button size="sm" onClick={preview}>
+                <Volume2 className="size-3.5" /> Test
+              </Button>
+            </div>
+          </Field>
+        ) : (
+          <Field label="Voice" hint={`${meta.name} picks its favourite from the voices on this Mac unless you choose one.`}>
+            <div className="flex items-center gap-2">
+              <Select aria-label="Voice" className="min-w-0 max-w-sm flex-1" value={c.voiceName ?? ''} onChange={(e) => set({ voiceName: e.target.value || null })}>
+                <option value="">Persona default{personaVoice ? ` (${personaVoice.name})` : ''}</option>
+                {c.voiceName && !voices.some((v) => v.name === c.voiceName) && <option value={c.voiceName}>{c.voiceName} (not installed)</option>}
+                {voices.map((v) => (
+                  <option key={v.voiceURI} value={v.name}>
+                    {v.name} ({v.lang})
+                  </option>
+                ))}
+              </Select>
+              <Button size="sm" onClick={preview}>
+                <Volume2 className="size-3.5" /> Test
+              </Button>
+            </div>
+            {voices.length === 0 && <div className="mt-2 text-xs text-ink-faint">No voices listed yet; macOS loads them on first use.</div>}
+          </Field>
+        )}
         <Field label="Speed">
           <Slider ariaLabel="Speech rate" value={c.rate} min={0.6} max={1.6} step={0.05} format={(v) => `${v.toFixed(2)}×`} onChange={(v) => set({ rate: v })} />
         </Field>

@@ -404,7 +404,7 @@ export const ZEN: PersonaPack = {
     id: 'zen',
     name: 'Zen',
     tagline: 'Calm, breath and gentle humor. Suffering, observed without judgment.',
-    voiceHint: { rate: 0.82, pitch: 0.95, preferVoices: ['Moira', 'Karen', 'Samantha'] },
+    voiceHint: { rate: 0.82, pitch: 0.95, preferVoices: ['Moira', 'Karen', 'Samantha'], naturalVoice: 'bf_emma' },
   },
   lines: b.build(),
 }

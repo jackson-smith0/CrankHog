@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chosenView, panelViews, realMapAllowed, shownView } from './ride-views'
+import { canExpand, chosenView, panelViews, realMapAllowed, shownView } from './ride-views'
 
 describe('ride panel views', () => {
   it('gives famous journeys the real map, and imported routes only when asked', () => {
@@ -9,10 +9,10 @@ describe('ride panel views', () => {
     expect(realMapAllowed('off', 'stelvio')).toBe(false)
   })
 
-  it('offers the coach’s road and the Pixel Road, then the map, then 3D when the real map is on', () => {
-    expect(panelViews({ rideAlong: true, journey: true, tiles: true })).toEqual(['road', 'pixel', 'map', '3d'])
-    expect(panelViews({ rideAlong: true, journey: true, tiles: false })).toEqual(['road', 'pixel', 'map'])
-    expect(panelViews({ rideAlong: false, journey: true, tiles: true })).toEqual(['map', '3d'])
+  it('offers 3D first when the real map is on, then the map, then the coach’s 2D road and the Pixel Road', () => {
+    expect(panelViews({ rideAlong: true, journey: true, tiles: true })).toEqual(['3d', 'map', 'road', 'pixel'])
+    expect(panelViews({ rideAlong: true, journey: true, tiles: false })).toEqual(['map', 'road', 'pixel'])
+    expect(panelViews({ rideAlong: false, journey: true, tiles: true })).toEqual(['3d', 'map'])
     // no journey: the ride-along and the Pixel Road, or nothing at all
     expect(panelViews({ rideAlong: true, journey: false, tiles: true })).toEqual(['road', 'pixel'])
     expect(panelViews({ rideAlong: false, journey: false, tiles: false })).toEqual([])
@@ -41,5 +41,14 @@ describe('ride panel views', () => {
   it('reads the Pixel Road from its own setting', () => {
     expect(chosenView({ view: '3d', pixel: true })).toBe('pixel')
     expect(chosenView({ view: 'map', pixel: false })).toBe('map')
+  })
+
+  it('opens the whole window only on the real map, so Real map off never downloads it', () => {
+    expect(canExpand('3d', ['3d', 'map', 'road'])).toBe(true)
+    expect(canExpand('map', ['3d', 'map', 'road'])).toBe(true)
+    expect(canExpand('map', ['map', 'road'])).toBe(false)
+    expect(canExpand('road', ['3d', 'map', 'road'])).toBe(false)
+    expect(canExpand(null, [])).toBe(false)
+    expect(canExpand('pixel', ['3d', 'map', 'road', 'pixel'])).toBe(false)
   })
 })

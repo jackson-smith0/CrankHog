@@ -424,7 +424,7 @@ export const DJ_KHALED: PersonaPack = {
     id: 'dj-khaled',
     name: 'DJ Khaled',
     tagline: "Another one! Major keys, bless ups, and they don't want you to win. Watching you ride, he gets why.",
-    voiceHint: { rate: 1.25, pitch: 1.05, preferVoices: ['Superstar', 'Eddy', 'Reed', 'Alex', 'Tom'] },
+    voiceHint: { rate: 1.25, pitch: 1.05, preferVoices: ['Superstar', 'Eddy', 'Reed', 'Alex', 'Tom'], naturalVoice: 'am_onyx' },
   },
   lines: b.build(),
 }

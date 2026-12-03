@@ -10,7 +10,8 @@ import { Select } from '../../ui/form'
 
 // "Where to?" on the ride setup screens: send this ride somewhere (a famous
 // start, the journey in progress, a new grand journey, an imported route) or
-// nowhere. Shown when Journeys are on; the choice applies to the next ride.
+// nowhere; the choice applies to the next ride. With Journeys off, a ride goes
+// somewhere at random just for the view (nothing kept), or nowhere.
 
 const encode = (c: JourneyChoice): string =>
   c.kind === 'none' ? 'none' : c.kind === 'drop' ? `drop:${c.courseId ?? '*'}` : c.kind === 'continue' ? `continue:${c.journeyId}` : `start:${c.courseId}`
@@ -30,13 +31,31 @@ export function WhereTo() {
   const journeys = useLiveQuery(async () => (await db().journeys.toArray()).filter((j) => j.finishedAt === null).sort((a, b) => b.updatedAt - a.updatedAt), [], [])
   const routes = useLiveQuery(() => routeJourneys().catch(() => []), [], [])
   if (!prefs.enabled) {
+    const nowhere = (chosen ?? (prefs.mode === 'none' ? { kind: 'none' } : null))?.kind === 'none'
     return (
-      <p className="flex items-center gap-2 text-xs text-ink-faint" data-testid="where-to-off">
-        <MapPinned className="size-3.5" aria-hidden /> Want this ride to go somewhere real?{' '}
-        <Link to="/settings" search={{ tab: 'journeys' }} className="text-accent underline underline-offset-2">
-          Turn on Journeys
-        </Link>
-      </p>
+      <div className="flex flex-col gap-1.5 rounded-2xl border border-line bg-panel px-5 py-3" data-testid="where-to-off">
+        <label className="flex flex-wrap items-center gap-3 text-sm">
+          <span className="flex items-center gap-2 font-semibold">
+            <MapPinned className="size-4 text-accent" aria-hidden /> Where to?
+          </span>
+          <Select
+            value={nowhere ? 'none' : 'drop:*'}
+            onChange={(e) => chooseJourney(e.target.value === 'none' ? { kind: 'none' } : { kind: 'drop', courseId: null })}
+            className="min-w-0 max-w-full flex-1 sm:max-w-md"
+            data-testid="where-to-select"
+          >
+            <option value="drop:*">Somewhere random, for the view</option>
+            <option value="none">Nowhere: no map</option>
+          </Select>
+        </label>
+        <p className="text-xs text-ink-dim">
+          {nowhere ? 'This ride stays in the pain cave.' : 'A famous road to ride along. Nothing is kept: no journey, and no map on Strava.'}{' '}
+          <Link to="/settings" search={{ tab: 'journeys' }} className="text-accent underline underline-offset-2">
+            Turn on Journeys
+          </Link>{' '}
+          to choose where and keep going.
+        </p>
+      </div>
     )
   }
   const active = journeys.find((j) => j.id === prefs.activeId)

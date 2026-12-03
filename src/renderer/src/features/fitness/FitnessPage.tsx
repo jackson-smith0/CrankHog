@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo } from 'react'
 import uPlot from 'uplot'
 import { axis, line } from '../../charts/style'
+import { SLOT } from '../../charts/slots'
 import { UPlot } from '../../charts/UPlot'
 import { ftpTimeline, pmcSeries, powerCurve, weeklyLoad } from '../../db/fitness'
 import { db } from '../../db/db'
@@ -11,9 +12,11 @@ import { formatDuration } from '../../ui/format'
 import { useNow } from '../../ui/useNow'
 import { cssVar } from '../../ui/zones'
 import { FitnessOverviewCard } from './FitnessOverviewCard'
+import { riderType } from '@core/progression/power-skills'
+import { usePowerSkills, useProgression } from '../../db/use-progression'
+import { PowerBestsCard, PowerSkillsCard } from '../progression/PowerSkillsCard'
+import { ProgressionCard, ProgressionDetailsCard } from '../progression/ProgressionCard'
 
-/** Categorical slots 1-3 (validated all-pairs in both modes). */
-const SLOT = ['--color-cadence', '--color-power', '--color-speed'] as const
 
 export function FitnessPage() {
   const rideCount = useLiveQuery(() => db().rides.count(), [])
@@ -23,11 +26,13 @@ export function FitnessPage() {
   const weeks = useLiveQuery(() => weeklyLoad(16), [rideCount, activityCount])
   const curve = useLiveQuery(() => powerCurve(), [rideCount])
   const ftp = useLiveQuery(() => ftpTimeline(), [])
+  const progression = useProgression()
+  const skills = usePowerSkills()
 
   const latest = pmc?.at(-1)
   return (
     <div className="mx-auto max-w-6xl px-4 md:px-8 pb-12">
-      <PageHeader title="Fitness" subtitle="Training load from every sport, FTP over time and your power curve from rides. Simulated rides are excluded." />
+      <PageHeader title="Fitness" subtitle="Training load from every sport; training levels, power skills, FTP and your power curve from rides. Simulated rides are excluded." />
 
       <div className="mb-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat label="Fitness (CTL)" value={latest ? Math.round(latest.ctl) : null} />
@@ -38,6 +43,14 @@ export function FitnessPage() {
 
       <div className="space-y-4">
         <FitnessOverviewCard rideCount={rideCount} />
+        <div className="grid gap-4 lg:grid-cols-2">
+          <ProgressionCard data={progression} riderType={skills ? riderType(skills.skills) : null} />
+          <PowerSkillsCard data={skills} />
+        </div>
+        <div className="grid items-start gap-4 lg:grid-cols-2">
+          <ProgressionDetailsCard data={progression} />
+          <PowerBestsCard data={skills} />
+        </div>
         <Card>
           <CardHeader title="Training load" subtitle="Fitness is your 42-day average load, fatigue the 7-day; form = fitness − fatigue." />
           <CardBody>{pmc && pmc.length > 1 ? <PmcChart rows={pmc} /> : <Empty />}</CardBody>

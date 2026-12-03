@@ -422,7 +422,7 @@ export const FAT_GUY: PersonaPack = {
     id: 'fat-guy',
     name: 'Fat Guy',
     tagline: "Three hundred pounds of snacks and sweat, and he'd still drop you on this climb.",
-    voiceHint: { rate: 0.85, pitch: 0.85, preferVoices: ['Grandpa', 'Fred', 'Ralph', 'Alex', 'Tom'] },
+    voiceHint: { rate: 0.85, pitch: 0.85, preferVoices: ['Grandpa', 'Fred', 'Ralph', 'Alex', 'Tom'], naturalVoice: 'am_onyx' },
   },
   lines: b.build(),
 }

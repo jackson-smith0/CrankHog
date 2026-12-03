@@ -40,18 +40,31 @@ export function JourneysSection() {
     <>
       <Section
         title="Journeys"
-        description="Free rides and workouts go somewhere real: a dot moves along a real road at the speed your watts would take you, and the ride lands on Strava with a map. The trainer is never changed by a journey."
+        description="Free rides and workouts go somewhere real: a dot moves along a real road at the speed your watts would take you, and the ride lands on Strava with a map. The trainer is never changed by a journey. Off, a ride can still go somewhere at random just for the view (nothing of it is kept), or show no map at all."
       >
         <Field label="Journeys">
           <Switch checked={prefs.enabled} onChange={(v) => setPrefs({ enabled: v })} label={prefs.enabled ? 'On' : 'Off'} />
         </Field>
-        <Field label="Unless I pick" hint="What a ride does when you don't choose under Where to? on the ride screen.">
-          <Select value={prefs.mode} onChange={(e) => setPrefs({ mode: e.target.value as typeof prefs.mode })} disabled={!prefs.enabled}>
-            <option value="drop">Drop me somewhere famous</option>
-            <option value="continue">Carry on my journey</option>
-            <option value="none">No journey</option>
-          </Select>
-        </Field>
+        {prefs.enabled ? (
+          <Field label="Unless I pick" hint="What a ride does when you don't choose under Where to? on the ride screen.">
+            <Select value={prefs.mode} onChange={(e) => setPrefs({ mode: e.target.value as typeof prefs.mode })} data-testid="journey-mode">
+              <option value="drop">Drop me somewhere famous</option>
+              <option value="continue">Carry on my journey</option>
+              <option value="none">No journey</option>
+            </Select>
+          </Field>
+        ) : (
+          <Field
+            label="Unless I pick"
+            hint="With Journeys off, what a ride shows when you don't choose under Where to?: a famous road picked at random, just to look at, or no map. The road's map and photos come from the services under Real map; with no map, nothing is downloaded."
+          >
+            {/* the journeys' own "no journey" is this "no map": the other choices only mean something with Journeys on */}
+            <Select value={prefs.mode === 'none' ? 'none' : 'drop'} onChange={(e) => setPrefs({ mode: e.target.value === 'none' ? 'none' : 'drop' })} data-testid="journey-mode">
+              <option value="drop">Somewhere random, for the view</option>
+              <option value="none">No map</option>
+            </Select>
+          </Field>
+        )}
         <Field label="Terrain" hint="Real terrain: the road's hills slow you down and speed you up. Flat: watts to distance only.">
           <Segmented
             ariaLabel="Terrain"
@@ -68,7 +81,7 @@ export function JourneysSection() {
         </Field>
         <Field
           label="Real map"
-          hint="The ride screen shows the journey on a real map, with hills and a 3D view. The map comes from OpenFreeMap and the hills from AWS terrain tiles, so those services see which part of the world is on screen. Off: the road is drawn on its own, and nothing is downloaded."
+          hint="The ride screen shows the journey on a real map, with hills and a 3D view. The map comes from OpenFreeMap and the hills from AWS terrain tiles. In 3D, the aerial photos come from EOX and, where one publishes them, the mapping agency of the country or region you ride in (the map's credits name it). Those services see which part of the world is on screen. Off: the road is drawn on its own, and nothing is downloaded."
         >
           <Select value={prefs.realMap} onChange={(e) => setPrefs({ realMap: e.target.value as typeof prefs.realMap })} data-testid="journey-real-map">
             <option value="famous">For famous journeys</option>

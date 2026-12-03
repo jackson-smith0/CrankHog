@@ -1,6 +1,7 @@
-// The ride screen's big panel: the coach's road (the ride-along), the Pixel
-// Road, and on a journey the map, flat or in 3D. One shows at a time, switched
-// by tabs, and the choice is kept in settings. Pure, so it is tested without a DOM.
+// The ride screen's big panel: on a journey the 3D view or the map, the
+// coach's little flat road (the 2D ride-along) and the 16-bit Pixel Road. One
+// shows at a time, switched by tabs, and the choice is kept in settings. Pure,
+// so it is tested without a DOM.
 import type { AppSettings } from '@shared/settings'
 
 /** The Pixel Road is stored as its own flag (journeys.pixel), so it is added to the stored views here. */
@@ -18,13 +19,13 @@ export function realMapAllowed(setting: RealMap, courseId: string): boolean {
   return setting === 'all' || !courseId.startsWith('route:')
 }
 
-/** The views this ride can show, in tab order. */
+/** The views this ride can show, in tab order: 3D first (the default), the map, the 2D ride-along, then the Pixel Road. */
 export function panelViews(o: { rideAlong: boolean; journey: boolean; tiles: boolean }): PanelView[] {
   const views: PanelView[] = []
+  if (o.journey && o.tiles) views.push('3d')
+  if (o.journey) views.push('map')
   // the Pixel Road is the ride-along drawn in pixels, so the same switch in Settings offers it
   if (o.rideAlong) views.push('road', 'pixel')
-  if (o.journey) views.push('map')
-  if (o.journey && o.tiles) views.push('3d')
   return views
 }
 
@@ -42,8 +43,16 @@ export function shownView(chosen: PanelView, views: readonly PanelView[]): Panel
   return STAND_INS[chosen].find((v) => views.includes(v)) ?? null
 }
 
+/**
+ * Whether the view on screen can open to the whole window. That's the real map, so only where the real map is allowed
+ * (with it off, or for a route kept offline, the map is drawn on its own and nothing is downloaded).
+ */
+export function canExpand(shown: PanelView | null, views: readonly PanelView[]): boolean {
+  return (shown === 'map' || shown === '3d') && views.includes('3d')
+}
+
 export const VIEW_LABELS: Record<PanelView, { label: string; hint: string }> = {
-  road: { label: 'Ride-along', hint: 'You and your coach on the road' },
+  road: { label: '2D ride-along', hint: 'You and your coach on a little flat road' },
   map: { label: 'Map', hint: 'The journey on a map' },
   '3d': { label: '3D', hint: 'The journey in 3D, hills and all' },
   pixel: { label: 'Pixel road', hint: 'You, your coach and Sir Loin in a 16-bit world' },

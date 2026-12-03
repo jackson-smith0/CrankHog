@@ -1,12 +1,11 @@
 // Events and days off on the calendar. Plans on the calendar skip rest, sick
 // and travel days and stop before their event, so every change re-lays them.
 import type { DayMark } from '@core/workout/plan'
-import { dateKey, dateKeyToMs } from '@core/workout/schedule'
+import { dateKey } from '@core/workout/schedule'
 import { db } from '../db/db'
 import { relayAllPlans } from './plans-repo'
 
 const newId = () => `m${Date.now().toString(36)}${crypto.randomUUID().slice(0, 8)}`
-const DAY_MS = 86_400_000
 
 export async function addMark(mark: Omit<DayMark, 'id'>): Promise<DayMark> {
   const m: DayMark = { ...mark, id: newId(), ...(mark.name !== undefined ? { name: mark.name.trim() } : {}) }
@@ -46,10 +45,7 @@ export async function removeMark(id: string): Promise<void> {
   await relayAllPlans()
 }
 
-/** The next event of this priority, today included, with how many days away it is. */
-export async function nextEvent(now: number, priority: DayMark['priority'] = 'A'): Promise<(DayMark & { days: number }) | null> {
-  const today = dateKey(now)
-  const events = (await db().dayMarks.where('date').aboveOrEqual(today).toArray()).filter((m) => m.kind === 'event' && (m.priority ?? 'A') === priority).sort((a, b) => a.date.localeCompare(b.date))
-  const e = events[0]
-  return e ? { ...e, days: Math.round((dateKeyToMs(e.date) - dateKeyToMs(today)) / DAY_MS) } : null
+/** Every event from this day on, whatever its priority: the countdown on Home picks from them (`@core/home/countdown`). */
+export async function upcomingEvents(now: number): Promise<DayMark[]> {
+  return (await db().dayMarks.where('date').aboveOrEqual(dateKey(now)).toArray()).filter((m) => m.kind === 'event')
 }

@@ -111,6 +111,15 @@ export function createWebShim(): CrankHogBridge {
     'update.status': () => ({ state: 'unsupported', reason: 'web' }),
     'update.check': () => ({ state: 'unsupported', reason: 'web' }),
     'update.download': () => ({ state: 'unsupported', reason: 'web' }),
+    // the natural voices need the Mac app's voice process
+    'voices.status': () => ({ state: 'unsupported' }),
+    'voices.download': () => ({ state: 'unsupported' }),
+    'voices.stop': () => ({ state: 'unsupported' }),
+    'voices.remove': () => ({ state: 'unsupported' }),
+    'voices.say': () => ({ ok: false, error: 'unsupported' }),
+    'voices.hush': () => ({ ok: true }),
+    'voices.warm': () => ({ ok: false }),
+    'voices.check': () => ({ ok: false, runtime: null, error: 'unsupported' }),
     'update.install': () => ({ ok: false }),
     'settings.get': () => settings,
     'settings.patch': (patch) => {

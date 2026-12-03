@@ -48,6 +48,12 @@ describe('speed and weight units', () => {
     expect(next.weightUnit).toBe('kg')
   })
 
+  it('uploads to Strava and intervals.icu automatically from the start, and keeps a rider who switched one off', () => {
+    expect(AppSettingsSchema.parse({}).autoUpload).toEqual({ strava: true, intervals: true })
+    expect(AppSettingsSchema.parse({ autoUpload: { strava: false } }).autoUpload).toEqual({ strava: false, intervals: true })
+    expect(AppSettingsSchema.parse({ autoUpload: { strava: true, intervals: false } }).autoUpload).toEqual({ strava: true, intervals: false })
+  })
+
   it('still gives a brand new install the imperial default, with nothing stored', () => {
     // migrateStoredSettings only ever sees a file that exists; a fresh install
     // goes straight to the schema (SettingsStore.load, web-shim readSettings).
@@ -68,6 +74,14 @@ describe('speed and weight units', () => {
     const patch = AppSettingsPatchSchema.parse({ units: 'metric' })
     expect(patch).toEqual({ units: 'metric' })
     expect(AppSettingsSchema.parse({ ...current, ...patch }).speedUnit).toBe('mph')
+  })
+
+  it('a coach saved before it could ride alongside keeps racing at the target; a new install rides alongside', () => {
+    expect(AppSettingsSchema.parse(migrateStoredSettings({ units: 'metric', coach: { personaId: 'zen' } })).coach).toMatchObject({ personaId: 'zen', onRoad: 'target' })
+    // a choice made since is kept, and a file with no coach in it at all gets the default
+    expect(AppSettingsSchema.parse(migrateStoredSettings({ coach: { onRoad: 'average' } })).coach.onRoad).toBe('average')
+    expect(AppSettingsSchema.parse(migrateStoredSettings({ units: 'metric' })).coach.onRoad).toBe('alongside')
+    expect(AppSettingsSchema.parse({}).coach.onRoad).toBe('alongside')
   })
 
   it('leaves non-objects for the schema to reject', () => {

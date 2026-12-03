@@ -27,7 +27,7 @@ test('a free ride on the Pixel Road: the world scrolls, the boxes float, and Red
   const { page } = ctx
   await openFreeRide(page)
   const views = page.getByRole('radiogroup', { name: 'Ride view' })
-  await expect(views.getByRole('radio')).toHaveText(['Ride-along', 'Pixel road'])
+  await expect(views.getByRole('radio')).toHaveText(['2D ride-along', 'Pixel road'])
   await views.getByRole('radio', { name: 'Pixel road' }).click()
   await page.getByTestId('start-ride').click()
 
@@ -44,7 +44,7 @@ test('a free ride on the Pixel Road: the world scrolls, the boxes float, and Red
   await expect.poll(() => canvasHash(page), { timeout: 5000 }).not.toBe(a)
 
   // the choice is kept: back on the ride-along and over again
-  await views.getByRole('radio', { name: 'Ride-along' }).click()
+  await views.getByRole('radio', { name: '2D ride-along' }).click()
   await expect(page.getByTestId('ride-along')).toBeVisible()
   await expect(canvas).toHaveCount(0)
   await views.getByRole('radio', { name: 'Pixel road' }).click()

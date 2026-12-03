@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { COGGAN_POWER, FRIEL_HR_LTHR, MAX_HR_5, sweetSpot, TimeInZones, zoneFor, type ZoneScheme } from './zones'
+import { COGGAN_POWER, FRIEL_HR_LTHR, MAX_HR_5, TimeInZones, zoneFor, type ZoneScheme } from './zones'
 
 const short = (value: number, scheme: ZoneScheme, reference: number) => zoneFor(value, scheme, reference)?.short ?? null
 
@@ -83,15 +83,5 @@ describe('TimeInZones', () => {
 
   it('rejects a non-positive reference', () => {
     expect(() => new TimeInZones(COGGAN_POWER, 0)).toThrow(RangeError)
-  })
-})
-
-describe('sweetSpot', () => {
-  it('is 84–97 % FTP inclusive', () => {
-    expect(sweetSpot(0.83)).toBe(false)
-    expect(sweetSpot(0.84)).toBe(true)
-    expect(sweetSpot(0.9)).toBe(true)
-    expect(sweetSpot(0.97)).toBe(true)
-    expect(sweetSpot(0.98)).toBe(false)
   })
 })

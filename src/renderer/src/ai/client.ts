@@ -1,6 +1,6 @@
 // Renderer-side AI helpers. All calls go through main (keys never live here).
 import { coachVoice } from '@core/coach'
-import { athleteContext, CONTEXT_BUDGET, type ContextPlanned, type ContextWorkout } from '@core/ai/athlete-context'
+import { athleteContext, CONTEXT_BUDGET, type ContextPlanned, type ContextProgression, type ContextWorkout } from '@core/ai/athlete-context'
 import type { AiMessage, AiToolCall } from '@core/ai/types'
 import type { FitnessFacts } from '@core/metrics'
 import { dailyLoad } from '@core/sport/daily-load'
@@ -16,6 +16,8 @@ import { coachPack, customCoach } from '../coach/custom'
 import { settingsStore } from '../stores/settings'
 import { describeWorkout, getWorkout, loadLibrary, plannedStatsOf } from '../workouts/library'
 import { listSessionWorkouts, plannedFrom, sessionSteps, sessionThresholds } from '../workouts/sessions-repo'
+import { riderType, tierName, type Skill } from '@core/progression/power-skills'
+import { powerSkillsData, progressionData } from '../db/progression'
 
 /** The [Coach settings] block for the rider's coach as set right now (persona, spice, language), with the coach's master prompt and the rider's notes for any coach. */
 export function coachVoiceNow(): string {
@@ -137,7 +139,32 @@ export async function coachContext(now = Date.now(), draft?: unknown, budget = C
     marks,
     workouts,
     ...(draft !== undefined ? { draft } : {}),
+    progression: await progressionContext(now),
   }, budget)
+}
+
+const STANDARDS_FOR_COACH = { female: "women's", male: "men's" } as const
+
+/**
+ * Training levels and power skills for the coach (and Claude over MCP), or
+ * null when no ride counts yet. The coach sees what the rider sees, the
+ * standards they chose included; the profile's sex goes with the athlete
+ * facts too (Ray's decision, December 2026).
+ */
+async function progressionContext(now: number): Promise<ContextProgression | null> {
+  const [p, skills] = await Promise.all([progressionData(now), powerSkillsData(now)])
+  if (p.scored === 0) return null
+  const tier = (s: Skill) => {
+    const v = skills.skills.skills[s].recent ?? skills.skills.skills[s].allTime
+    return v === null ? null : tierName(v, skills.skills.sex)
+  }
+  // until the rider chooses, the card ranks on the men's table, and the coach is told so
+  const standards = skills.sex ? STANDARDS_FOR_COACH[skills.sex] : `${STANDARDS_FOR_COACH.male} (the rider hasn't chosen)`
+  return {
+    levels: p.state.levels,
+    graceDays: p.state.graceDays,
+    powerSkills: skills.skills.durations.some((d) => d.allTime) ? { standards, sprint: tier('sprint'), attack: tier('attack'), climb: tier('climb'), riderType: riderType(skills.skills) } : null,
+  }
 }
 
 /** A calendar entry's length and load at `ftpW`, and its steps: a bike workout's as intervals.icu text, a session's as planned. */

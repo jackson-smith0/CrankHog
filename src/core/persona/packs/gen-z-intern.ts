@@ -423,7 +423,7 @@ export const GEN_Z_INTERN: PersonaPack = {
     id: 'gen-z-intern',
     name: 'Gen Z Intern',
     tagline: 'Unpaid, unimpressed and on their phone. Rates your intervals for the group chat.',
-    voiceHint: { rate: 0.95, pitch: 1.05, preferVoices: ['Kathy', 'Junior', 'Flo', 'Samantha'] },
+    voiceHint: { rate: 0.95, pitch: 1.05, preferVoices: ['Kathy', 'Junior', 'Flo', 'Samantha'], naturalVoice: 'af_sky' },
   },
   lines: b.build(),
 }

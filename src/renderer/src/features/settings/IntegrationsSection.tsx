@@ -181,7 +181,7 @@ export function IntegrationsSection() {
         </Field>
         <Field
           label="Completed activities"
-          hint="Runs, swims, squash and outdoor rides recorded on your Garmin show on the Calendar and count in weekly volume and fitness. Checked at launch and every two hours. Connect Garmin to intervals.icu directly: activities it got from Strava can't be shared. Never sent to the AI."
+          hint="Runs, swims, squash and outdoor rides recorded on your Garmin show on the Calendar and count in weekly volume and fitness. Turning it on brings in the last 90 days; after that it checks at launch and every two hours. Connect Garmin to intervals.icu directly: activities it got from Strava can't be shared. Like everything kept in CrankHog, they go to your AI provider when you chat."
         >
           <Switch checked={intervalsSync.activities} disabled={!icu?.configured} onChange={(v) => void patchSettings({ intervalsSync: { ...intervalsSync, activities: v } })} label={intervalsSync.activities ? 'On' : 'Off'} />
           {intervalsSync.activities && lastSync && (

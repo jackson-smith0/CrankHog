@@ -426,7 +426,7 @@ export const HILLARY: PersonaPack = {
     id: 'hillary',
     name: 'Hillary',
     tagline: 'A fourteen-point plan for every interval, and a private server for your excuses.',
-    voiceHint: { rate: 1.02, pitch: 1.0, preferVoices: ['Samantha', 'Karen', 'Moira', 'Victoria', 'Alex'] },
+    voiceHint: { rate: 1.02, pitch: 1.0, preferVoices: ['Samantha', 'Karen', 'Moira', 'Victoria', 'Alex'], naturalVoice: 'af_sarah' },
   },
   lines: b.build(),
 }
