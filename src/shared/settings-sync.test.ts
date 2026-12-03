@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { AppSettingsSchema, DEFAULT_SETTINGS, mergeSettings } from './settings'
-import { SETTINGS_SYNC, deviceSettings, riderSettings } from './settings-sync'
+import { SETTINGS_SYNC, deviceSettings, joinRiderSettings, riderSettings } from './settings-sync'
 
 describe('settings sync', () => {
   it('classifies every setting as rider, device or meta', () => {
@@ -35,5 +35,52 @@ describe('settings sync', () => {
     expect(d.exportDir).toBe('/x')
     expect(d['coach.device']).toEqual({ voiceName: 'Samantha', voiceEngine: 'mac' })
     expect(d.units).toBeUndefined()
+  })
+})
+
+describe('joining an account', () => {
+  const fresh = riderSettings(DEFAULT_SETTINGS)
+
+  it("keeps this device's choice where the account only has the default", () => {
+    const mac = mergeSettings(DEFAULT_SETTINGS, { intervalsSync: { activities: true }, autoUpload: { intervals: true } })
+    const { settings, kept } = joinRiderSettings(mac, fresh)
+    expect(kept).toBe(true)
+    const merged = mergeSettings(DEFAULT_SETTINGS, settings)
+    expect(merged.intervalsSync.activities).toBe(true)
+    expect(merged.autoUpload).toEqual({ strava: true, intervals: true })
+  })
+
+  it("takes the account's choice over a default here, and over a different choice here", () => {
+    const account = riderSettings(mergeSettings(DEFAULT_SETTINGS, { units: 'metric', coach: { personaId: 'zen' } }))
+    const mac = mergeSettings(DEFAULT_SETTINGS, { coach: { personaId: 'dj-khaled', notes: 'knees' } })
+    const { settings, kept } = joinRiderSettings(mac, account)
+    const merged = mergeSettings(DEFAULT_SETTINGS, settings)
+    expect(merged.units).toBe('metric')
+    expect(merged.coach.personaId).toBe('zen')
+    // the notes were only made here
+    expect(merged.coach.notes).toBe('knees')
+    expect(kept).toBe(true)
+  })
+
+  it('changes nothing and keeps nothing when both sides say the same, whatever order the keys come in', () => {
+    const mac = mergeSettings(DEFAULT_SETTINGS, { community: { share: { ...DEFAULT_SETTINGS.community.share, heartRate: false } } })
+    const reordered = JSON.parse(JSON.stringify(riderSettings(mac), (_, v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).reverse()) : v)))
+    const { settings, kept } = joinRiderSettings(mac, reordered)
+    expect(kept).toBe(false)
+    expect(mergeSettings(mac, settings)).toEqual(mac)
+  })
+
+  it('keeps a nested choice made here, like what friends see', () => {
+    const mac = mergeSettings(DEFAULT_SETTINGS, { community: { share: { ...DEFAULT_SETTINGS.community.share, heartRate: false } } })
+    const { settings, kept } = joinRiderSettings(mac, fresh)
+    expect(kept).toBe(true)
+    expect(mergeSettings(DEFAULT_SETTINGS, settings).community.share.heartRate).toBe(false)
+  })
+
+  it('takes the account copy whole on a device where nothing was changed', () => {
+    const account = riderSettings(mergeSettings(DEFAULT_SETTINGS, { units: 'metric', intervalsSync: { activities: true } }))
+    const { settings, kept } = joinRiderSettings(DEFAULT_SETTINGS, account)
+    expect(kept).toBe(false)
+    expect(riderSettings(mergeSettings(DEFAULT_SETTINGS, settings))).toEqual(account)
   })
 })

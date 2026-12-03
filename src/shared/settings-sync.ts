@@ -3,7 +3,7 @@
 // applied elsewhere. Every top-level key must be listed (the Record type and a
 // test make sure), so a new setting can't slip through unclassified.
 
-import type { AppSettings, AppSettingsPatch } from './settings'
+import { DEFAULT_SETTINGS, type AppSettings, type AppSettingsPatch } from './settings'
 
 type Where = 'rider' | 'device' | 'meta'
 
@@ -74,4 +74,49 @@ export function deviceSettings(s: AppSettings): Record<string, unknown> {
   }
   for (const [k, fields] of Object.entries(DEVICE_FIELDS) as [keyof AppSettings, readonly string[]][]) out[`${k}.device`] = only(s[k] as object, fields)
   return out
+}
+
+const isObject = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v)
+
+/** The same value, whatever order its keys are in (the cloud's JSON keeps its own order). */
+function same(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  if (Array.isArray(a) || Array.isArray(b)) return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => same(x, b[i]))
+  if (!isObject(a) || !isObject(b)) return false
+  const keys = Object.keys(a)
+  return keys.length === Object.keys(b).length && keys.every((k) => k in b && same(a[k], b[k]))
+}
+
+/** One setting on joining: a choice beats a default, and where both sides chose, the account's wins. `kept` when this device's choice went in. */
+function join(remote: unknown, local: unknown, fallback: unknown): { value: unknown; kept: boolean } {
+  if (remote === undefined) return { value: local, kept: local !== undefined && !same(local, fallback) }
+  if (isObject(remote) && isObject(local)) {
+    const value: Record<string, unknown> = {}
+    let kept = false
+    for (const k of new Set([...Object.keys(remote), ...Object.keys(local)])) {
+      const j = join(remote[k], local[k], isObject(fallback) ? fallback[k] : undefined)
+      if (j.value !== undefined) value[k] = j.value
+      kept ||= j.kept
+    }
+    return { value, kept }
+  }
+  if (local !== undefined && !same(remote, local) && same(remote, fallback) && !same(local, fallback)) return { value: local, kept: true }
+  return { value: remote, kept: false }
+}
+
+/**
+ * The rider's settings when this device first syncs them with an account that
+ * already has a copy (signing in, or into another account). Neither side's
+ * "changed at" means much then: this device's choices may be older than cloud
+ * sync, and a device where the rider never changed anything still put its
+ * defaults up. Taking the account's copy whole switched off what a Mac had on
+ * (bringing in intervals.icu activities, uploading rides) because a fresh
+ * device's copy got there first. So it goes setting by setting: a choice beats
+ * a default, and where both sides chose differently, the account's copy wins.
+ * `kept` says this device brought a choice the account didn't have, so it
+ * should push the result.
+ */
+export function joinRiderSettings(local: AppSettings, remote: AppSettingsPatch): { settings: AppSettingsPatch; kept: boolean } {
+  const j = join(remote, riderSettings(local), riderSettings(DEFAULT_SETTINGS))
+  return { settings: j.value as AppSettingsPatch, kept: j.kept }
 }

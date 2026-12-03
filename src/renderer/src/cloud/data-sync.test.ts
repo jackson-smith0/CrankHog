@@ -242,6 +242,58 @@ describe('cloud data sync between two devices', () => {
     expect(cloud.records.get(recordId('device', 'mac'))?.data).toEqual(expect.objectContaining({ exportDir: '/Users/ray/Rides' }))
   })
 
+  it("keeps a Mac's choices when it signs in after a fresh device put the defaults up", async () => {
+    // the phone never changed a thing, but its first pass still puts its settings up
+    await phone.sync.pass()
+    expect(cloud.records.get(recordId('settings', 'rider'))?.data).toEqual(expect.objectContaining({ intervalsSync: { activities: false } }))
+    // the Mac's choices are older than cloud sync, so nothing says when they were made
+    mac.settings = mergeSettings(mac.settings, { intervalsSync: { activities: true }, autoUpload: { intervals: true }, coach: { personaId: 'dj-khaled' } })
+    mac.clock = 2_000_000
+    await mac.sync.pass()
+    expect(mac.settings.intervalsSync.activities).toBe(true)
+    expect(mac.settings.autoUpload.intervals).toBe(true)
+    expect(mac.settings.coach.personaId).toBe('dj-khaled')
+    // and the phone gets them
+    await phone.sync.pass()
+    expect(phone.settings.intervalsSync.activities).toBe(true)
+    expect(phone.settings.autoUpload.intervals).toBe(true)
+    expect(phone.settings.coach.personaId).toBe('dj-khaled')
+    // settled: nothing more goes either way
+    expect((await mac.sync.pass()).pushed).toBe(0)
+    expect((await phone.sync.pass()).pushed).toBe(0)
+  })
+
+  it("takes the account's choice where both devices made one, and the joining device's where only it did", async () => {
+    phone.settings = mergeSettings(phone.settings, { units: 'metric', coach: { personaId: 'zen' } })
+    await phone.sync.touchSettings(500)
+    await phone.sync.pass()
+    mac.settings = mergeSettings(mac.settings, { coach: { personaId: 'dj-khaled' }, intervalsSync: { activities: true } })
+    await mac.sync.pass()
+    expect(mac.settings.units).toBe('metric')
+    expect(mac.settings.coach.personaId).toBe('zen')
+    expect(mac.settings.intervalsSync.activities).toBe(true)
+    await phone.sync.pass()
+    expect(phone.settings.intervalsSync.activities).toBe(true)
+    expect(phone.settings.coach.personaId).toBe('zen')
+  })
+
+  it('still lets a later change win once both devices have synced', async () => {
+    await phone.sync.pass()
+    await mac.sync.pass()
+    // after both joined, the rider turns the activity sync on on the phone, then off again
+    phone.settings = mergeSettings(phone.settings, { intervalsSync: { activities: true } })
+    phone.clock = 3_000_000
+    await phone.sync.touchSettings(3_000_000)
+    await phone.sync.pass()
+    await mac.sync.pass()
+    expect(mac.settings.intervalsSync.activities).toBe(true)
+    phone.settings = mergeSettings(phone.settings, { intervalsSync: { activities: false } })
+    await phone.sync.touchSettings(3_000_001)
+    await phone.sync.pass()
+    await mac.sync.pass()
+    expect(mac.settings.intervalsSync.activities).toBe(false)
+  })
+
   it('starts over for a different account', async () => {
     await mac.db.rides.put(rideRow('r1') as never)
     await mac.sync.pass()
