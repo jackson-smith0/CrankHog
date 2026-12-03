@@ -204,7 +204,7 @@ export const AppSettingsSchema = z.object({
    * their choice.
    */
   autoUpload: z.object({ strava: z.boolean().default(true), intervals: z.boolean().default(true) }).default({ strava: true, intervals: true }),
-  /** Bring completed activities (runs, swims, squash, outdoor rides) in from intervals.icu. Off until the rider turns it on. */
+  /** Bring completed activities (runs, swims, squash, outdoor rides) in from intervals.icu. On once the rider saves a key (1.6.4); off before. */
   intervalsSync: z.object({ activities: z.boolean().default(false) }).default({ activities: false }),
   /** Mirror planned training into a CrankHog calendar in Google (src/core/calendar-mirror). Turns on when the rider signs in with Google. */
   googleCalendar: z.object({ enabled: z.boolean().default(false) }).default({ enabled: false }),

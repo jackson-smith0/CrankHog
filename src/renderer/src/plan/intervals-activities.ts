@@ -6,7 +6,8 @@
 //
 // Activities intervals.icu got from Strava can't be passed on (Strava's API
 // terms), so they are only counted, and the rider is told to connect Garmin
-// to intervals.icu directly. Nothing synced here ever reaches the AI.
+// to intervals.icu directly. What is synced goes to the AI with the coach chat,
+// like everything else kept in CrankHog; nothing from Strava ever does.
 import { planIntervalsSync, SAME_ACTIVITY_MS } from '@core/sport/intervals-activity'
 import { addDays, dateKey, dateKeyToMs } from '@core/workout/schedule'
 import { db, type OtherActivity } from '../db/db'
@@ -14,9 +15,9 @@ import { bridge } from '../platform/bridge'
 import { settingsStore } from '../stores/settings'
 import { HIDDEN_KEY } from './activities-repo'
 
-/** The first sync looks this far back, so fitness has the weeks it needs. */
+/** The first sync, and the one when the rider turns it on, look this far back, so fitness has the weeks it needs. */
 export const FIRST_SYNC_DAYS = 90
-/** Later syncs look this far back, for activities that reached intervals.icu late or changed. */
+/** Later syncs look at least this far back, for activities that reached intervals.icu late or changed. */
 export const RESYNC_DAYS = 14
 const LAST_KEY = 'intervals.activities.lastSync'
 
@@ -34,11 +35,22 @@ const kvGet = async <T>(key: string): Promise<T | undefined> => (await db().kv.g
 /** The last sync's result, or undefined before the first. */
 export const lastActivitySync = () => kvGet<ActivitySyncResult>(LAST_KEY)
 
+/**
+ * How many days a sync looks back: 90 the first time and whenever the rider turns it on (`full`), so a spell with
+ * it off comes back whole. Otherwise two weeks, or back to the day before the last sync when CrankHog wasn't open
+ * for longer than that, up to 90.
+ */
+export function lookbackDays(last: ActivitySyncResult | undefined, now: number, full = false): number {
+  if (!last || full) return FIRST_SYNC_DAYS
+  const sinceLast = Math.ceil((now - last.at) / 86_400_000) + 1
+  return Math.min(FIRST_SYNC_DAYS, Math.max(RESYNC_DAYS, sinceLast))
+}
+
 /** Fetches recent activities from intervals.icu and brings the calendar in line. */
-export async function syncIntervalsActivities(now = Date.now()): Promise<ActivitySyncResult> {
+export async function syncIntervalsActivities(now = Date.now(), opts: { full?: boolean } = {}): Promise<ActivitySyncResult> {
   const last = await lastActivitySync()
   const today = dateKey(now)
-  const oldest = addDays(today, -(last ? RESYNC_DAYS : FIRST_SYNC_DAYS))
+  const oldest = addDays(today, -lookbackDays(last, now, opts.full))
   const { activities: fetched, fromStrava } = await bridge().invoke('intervals.activities', { oldest, newest: today })
 
   const window = [dateKeyToMs(oldest), dateKeyToMs(addDays(today, 1))] as const
@@ -72,13 +84,15 @@ export const RESYNC_EVERY_MS = 2 * 3_600_000
 let running: Promise<ActivitySyncResult | null> | null = null
 
 /** Syncs when the rider has it turned on and intervals.icu is set up; failures wait for the next try. One at a time. */
-export function syncIfOn(now = Date.now()): Promise<ActivitySyncResult | null> {
+export function syncIfOn(now = Date.now(), opts: { full?: boolean } = {}): Promise<ActivitySyncResult | null> {
   if (!settingsStore.getState().intervalsSync.activities) return Promise.resolve(null)
+  // the 90-day sync from turning it on waits for a shorter one already under way, rather than settling for it
+  if (running && opts.full) return running.then(() => syncIfOn(now, opts))
   running ??= (async () => {
     try {
       const status = await bridge().invoke('intervals.status', {})
       if (!status.configured) return null
-      return await syncIntervalsActivities(now)
+      return await syncIntervalsActivities(now, opts)
     } catch {
       return null
     } finally {
@@ -98,7 +112,7 @@ export function startActivitySync(): () => void {
   window.addEventListener('focus', onFocus)
   const timer = window.setInterval(() => void syncIfOn(), RESYNC_EVERY_MS)
   const off = settingsStore.subscribe((s, prev) => {
-    if (s.intervalsSync.activities && !prev.intervalsSync.activities) void syncIfOn()
+    if (s.intervalsSync.activities && !prev.intervalsSync.activities) void syncIfOn(Date.now(), { full: true })
   })
   return () => {
     window.removeEventListener('focus', onFocus)

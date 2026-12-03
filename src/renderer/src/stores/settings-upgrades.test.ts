@@ -11,43 +11,60 @@ function withIntervals(configured: boolean) {
   window.crankhog = { ...shim, invoke }
 }
 
-/** An install from before the change: its settings file says auto-upload to intervals.icu is off. */
+/** An install from before the change: its settings file says auto-upload to intervals.icu and Completed activities are off. */
 async function olderInstall() {
-  settingsStore.setState(await patchSettings({ autoUpload: { intervals: false } }), true)
+  settingsStore.setState(await patchSettings({ autoUpload: { intervals: false }, intervalsSync: { activities: false } }), true)
   expect(settingsStore.getState().upgrades).toEqual([])
 }
+
+const BOTH = ['intervals-auto-upload-on', 'intervals-activities-on']
 
 beforeEach(() => {
   localStorage.clear()
   settingsStore.setState(DEFAULT_SETTINGS, true)
 })
 
-describe('switching intervals.icu auto-upload on once', () => {
-  it('turns it on where a key is saved, and only the once: switched back off, it stays off', async () => {
+describe('switching intervals.icu auto-upload and Completed activities on once', () => {
+  it('turns both on where a key is saved, and only the once: switched back off, they stay off', async () => {
     withIntervals(true)
     await olderInstall()
     await runSettingsUpgrades()
     expect(settingsStore.getState().autoUpload).toEqual({ strava: true, intervals: true })
-    expect(settingsStore.getState().upgrades).toEqual(['intervals-auto-upload-on'])
+    expect(settingsStore.getState().intervalsSync.activities).toBe(true)
+    expect(settingsStore.getState().upgrades).toEqual(BOTH)
 
-    await patchSettings({ autoUpload: { intervals: false } })
+    await patchSettings({ autoUpload: { intervals: false }, intervalsSync: { activities: false } })
     await runSettingsUpgrades()
     expect(settingsStore.getState().autoUpload.intervals).toBe(false)
+    expect(settingsStore.getState().intervalsSync.activities).toBe(false)
   })
 
-  it('leaves it alone without a key, and saving one later is what turns it on (main does that)', async () => {
+  it('turns Completed activities on for a Mac that already had 1.6.3, where auto-upload was done', async () => {
+    withIntervals(true)
+    await olderInstall()
+    await patchSettings({ autoUpload: { intervals: false }, upgrades: ['intervals-auto-upload-on'] })
+    await runSettingsUpgrades()
+    // the rider turned auto-upload off after 1.6.3 switched it on: that stays
+    expect(settingsStore.getState().autoUpload.intervals).toBe(false)
+    expect(settingsStore.getState().intervalsSync.activities).toBe(true)
+    expect(settingsStore.getState().upgrades).toEqual(BOTH)
+  })
+
+  it('leaves them alone without a key, and saving one later is what turns them on (main does that)', async () => {
     withIntervals(false)
     await olderInstall()
     await runSettingsUpgrades()
     expect(settingsStore.getState().autoUpload.intervals).toBe(false)
-    expect(settingsStore.getState().upgrades).toEqual(['intervals-auto-upload-on'])
+    expect(settingsStore.getState().intervalsSync.activities).toBe(false)
+    expect(settingsStore.getState().upgrades).toEqual(BOTH)
   })
 
-  it('has nothing to do on a new install, where it is already on', async () => {
-    withIntervals(true)
+  it('has nothing to change on a new install without a key', async () => {
+    withIntervals(false)
     await runSettingsUpgrades()
     expect(settingsStore.getState().autoUpload.intervals).toBe(true)
-    expect(settingsStore.getState().upgrades).toEqual(['intervals-auto-upload-on'])
+    expect(settingsStore.getState().intervalsSync.activities).toBe(false)
+    expect(settingsStore.getState().upgrades).toEqual(BOTH)
   })
 
   it('tries a step again next launch when it fails, and still runs the ones after it', async () => {

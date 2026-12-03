@@ -18,16 +18,27 @@ export interface SettingsUpgrade {
   patch: (s: AppSettings) => Promise<AppSettingsPatch | null>
 }
 
+/** Turns a setting on where intervals.icu is set up (a key is saved on this Mac) and the setting is off. */
+const onWithIntervalsKey =
+  (isOn: (s: AppSettings) => boolean, on: AppSettingsPatch): SettingsUpgrade['patch'] =>
+  async (s) => {
+    if (isOn(s)) return null
+    const { configured } = await bridge().invoke('intervals.status', {})
+    return configured ? on : null
+  }
+
 export const SETTINGS_UPGRADES: readonly SettingsUpgrade[] = [
   {
-    // December 2026, Ray's decision: auto-upload to intervals.icu went on by default, and riders who already have a
-    // key get it switched on once too. Signing in on a second device had switched it off for some (fixed in 1.6.2).
+    // December 2026, Ray's decision (1.6.3): auto-upload to intervals.icu went on by default, and riders who already
+    // have a key get it switched on once too. Signing in on a second device had switched it off for some (fixed in 1.6.2).
     id: 'intervals-auto-upload-on',
-    patch: async (s) => {
-      if (s.autoUpload.intervals) return null
-      const { configured } = await bridge().invoke('intervals.status', {})
-      return configured ? { autoUpload: { intervals: true } } : null
-    },
+    patch: onWithIntervalsKey((s) => s.autoUpload.intervals, { autoUpload: { intervals: true } }),
+  },
+  {
+    // 1.6.4, Ray's decision: Completed activities likewise. Turning it on brings in the last 90 days
+    // (plan/intervals-activities.ts), so a spell with it off fills back in.
+    id: 'intervals-activities-on',
+    patch: onWithIntervalsKey((s) => s.intervalsSync.activities, { intervalsSync: { activities: true } }),
   },
 ]
 

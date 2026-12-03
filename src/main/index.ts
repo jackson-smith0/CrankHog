@@ -91,7 +91,7 @@ void app.whenReady().then(() => {
     userData: app.getPath('userData'),
     exportDir: () => settings.get().exportDir ?? defaultExportDir(),
     onStravaConnected: () => settings.patch({ autoUpload: { ...settings.get().autoUpload, strava: true } }),
-    onIntervalsConfigured: () => settings.patch({ autoUpload: { ...settings.get().autoUpload, intervals: true } }),
+    onIntervalsConfigured: () => settings.patch({ autoUpload: { ...settings.get().autoUpload, intervals: true }, intervalsSync: { ...settings.get().intervalsSync, activities: true } }),
     onStravaRefreshRefused: () => cloud.syncSecrets(),
   })
   registerGoogleHandlers({

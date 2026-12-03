@@ -14,7 +14,7 @@ export function registerIntegrationHandlers(deps: {
   exportDir: () => string
   /** A new Strava connection: rides upload automatically from then on (the rider can turn it off). */
   onStravaConnected?: () => void
-  /** An intervals.icu key saved: rides upload there automatically from then on (the rider can turn it off). */
+  /** An intervals.icu key saved: rides upload there and completed activities come in from then on (the rider can turn either off). */
   onIntervalsConfigured?: () => void
   /** Strava refused the refresh token: fetch the newest tokens from the cloud (another Mac may have rotated them). */
   onStravaRefreshRefused?: () => Promise<void>
