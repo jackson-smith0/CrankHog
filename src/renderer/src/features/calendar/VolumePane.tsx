@@ -129,10 +129,10 @@ export function WeekVolume({ v, fitness, testId }: { v: VolumeTotals; fitness?: 
   )
 }
 
-/** The month at the top of the pane. */
-export function MonthVolume({ v }: { v: VolumeTotals }) {
+/** The month or the week at the top of the calendar; a week adds fitness and form at its end. */
+export function PeriodVolume({ v, fitness, testId = 'month-volume' }: { v: VolumeTotals; fitness?: ProjectedPmcRow; testId?: string }) {
   return (
-    <div className="space-y-2" data-testid="month-volume">
+    <div className="space-y-2" data-testid={testId}>
       <div className="grid grid-cols-2 gap-3">
         <div>
           <div className="eyebrow text-ink-faint">Planned</div>
@@ -154,6 +154,11 @@ export function MonthVolume({ v }: { v: VolumeTotals }) {
         <SportRows v={v} />
       </div>
       {v.compliance !== null && <div className="text-xs text-ink-dim">{Math.round(v.compliance * 100)} % of planned sessions done so far</div>}
+      {fitness && (
+        <div className="text-xs">
+          <Fitness row={fitness} />
+        </div>
+      )}
     </div>
   )
 }

@@ -7,8 +7,8 @@ import { cn } from '../../ui/cn'
 import { ActivitySync } from './ActivitySync'
 import { GoogleCalendarLink } from './GoogleCalendarLink'
 import { IntervalsImport } from './IntervalsImport'
-import { MonthCalendar } from './MonthCalendar'
 import { DayDialog, type DayMode } from './DayDialog'
+import { TrainingCalendar } from './TrainingCalendar'
 import { importWorkoutFiles, SESSION_IMPORT_EXTENSIONS, type ImportLine } from '../../workouts/session-import'
 import { FormatGuideLink } from '../sessions/FormatGuide'
 import { ImportReport } from '../sessions/ImportReport'
@@ -70,7 +70,7 @@ export function CalendarPage() {
     >
       <PageHeader
         title="Calendar"
-        subtitle="Planned workouts, rides, runs, swims and everything else, a month at a time. Click a day to put a workout on it, plan a session, log an activity, or add an event or a day off. Drag a planned workout to move it."
+        subtitle="Planned workouts, rides, runs, swims and everything else, a month or a week at a time. Click a day to put a workout on it, plan a session, log an activity, or add an event or a day off. Drag a planned workout to move it."
         actions={
           <>
             {!__CRANKHOG_WEB__ && <GoogleCalendarLink onNotice={setNotice} />}
@@ -105,7 +105,7 @@ export function CalendarPage() {
         </div>
       )}
       {report && <ImportReport lines={report} onDismiss={() => setReport(null)} />}
-      <MonthCalendar onDay={(d, mode) => setDay({ day: d, mode })} />
+      <TrainingCalendar onDay={(d, mode) => setDay({ day: d, mode })} />
       {day && <DayDialog day={day.day} mode={day.mode} onClose={() => setDay(null)} />}
     </div>
   )

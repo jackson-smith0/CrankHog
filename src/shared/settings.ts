@@ -126,6 +126,12 @@ export const JourneyPrefsSchema = z.object({
   realMap: z.enum(['famous', 'all', 'off']).default('famous'),
 })
 
+/** How the Calendar page looks. */
+export const CalendarPrefsSchema = z.object({
+  /** A month at a time, or a week with room for every card's details. */
+  view: z.enum(['month', 'week']).default('month'),
+})
+
 /** In-app updates of the signed Mac app (electron-updater, from GitHub releases). */
 export const UpdatePrefsSchema = z.object({
   /** Check at launch and every few hours, and download in the background. Installing waits for a restart or quit. */
@@ -230,6 +236,7 @@ export const AppSettingsSchema = z.object({
   hud: HudPrefsSchema.default(HudPrefsSchema.parse({})),
   fan: FanPrefsSchema.default(FanPrefsSchema.parse({})),
   journeys: JourneyPrefsSchema.default(JourneyPrefsSchema.parse({})),
+  calendar: CalendarPrefsSchema.default(CalendarPrefsSchema.parse({})),
   updates: UpdatePrefsSchema.default(UpdatePrefsSchema.parse({})),
   groupRides: GroupRidePrefsSchema.default(GroupRidePrefsSchema.parse({})),
   cloud: CloudPrefsSchema.default(CloudPrefsSchema.parse({})),
