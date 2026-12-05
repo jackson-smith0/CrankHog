@@ -10,6 +10,9 @@ export const SLOTS: readonly Slot[] = ['helmet', 'jersey', 'pants', 'bike']
 /** Stands for the theme accent until resolveLook swaps it for a colour. */
 export const ACCENT = 'accent'
 
+/** The rider's skin, the same on both riders (not part of the wardrobe). */
+export const SKIN = '#d6a483'
+
 export interface HelmetLook {
   shape: 'road' | 'aero' | 'leather' | 'visor' | 'galea'
   shell: string
