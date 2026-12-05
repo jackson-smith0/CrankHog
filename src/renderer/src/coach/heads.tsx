@@ -43,8 +43,8 @@ export function CoachHead({ personaId }: { personaId: string }) {
   return <Initials text={monogram(coachPackOrNull(personaId)?.meta.name ?? '?')} {...colors} />
 }
 
-/** The rider: their photo if they added one, else their initials (or "You") under a helmet. */
-export function RiderHead({ photo, initials }: { photo: string | null; initials: string }) {
+/** The rider: their photo if they added one, else their initials (or "You") under a helmet; `bare` leaves the helmet to the wardrobe. */
+export function RiderHead({ photo, initials, bare = false }: { photo: string | null; initials: string; bare?: boolean }) {
   const clip = useId()
   if (photo) {
     return (
@@ -57,7 +57,7 @@ export function RiderHead({ photo, initials }: { photo: string | null; initials:
       </g>
     )
   }
-  return <Initials text={initials} background="var(--color-panel-2)" color="var(--color-ink)" helmet="var(--color-accent)" />
+  return <Initials text={initials} background="var(--color-panel-2)" color="var(--color-ink)" helmet={bare ? undefined : 'var(--color-accent)'} />
 }
 
 export function Initials({ text, background, color, helmet }: { text: string; background: string; color: string; helmet?: string }) {
