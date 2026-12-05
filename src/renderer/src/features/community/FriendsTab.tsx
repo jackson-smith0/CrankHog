@@ -8,6 +8,8 @@ import { refreshCommunity, useCommunity } from '../../community/runtime'
 import { useSettings } from '../../stores/settings'
 import { Button } from '../../ui/Button'
 import { Field, Input, Section } from '../../ui/form'
+import { ContactEmail } from '../support/ContactEmail'
+import { SafetyMenu } from './safety'
 import { Empty, RiderFace } from './shared'
 
 const SAID: Record<AddFriendResult, string> = {
@@ -18,6 +20,8 @@ const SAID: Record<AddFriendResult, string> = {
   self: 'That’s you.',
   not_found: 'No CrankHog rider with that email or code. They need to sign in to the app once first.',
   no_profile: 'Give it a moment: your profile is still on its way up. Try again shortly.',
+  blocked: 'You blocked them. Unblock them in Settings → Community first.',
+  banned: 'Your Community account was closed for breaking the Community terms.',
 }
 
 function FriendLine({ f, children }: { f: FriendRow; children: React.ReactNode }) {
@@ -32,7 +36,10 @@ function FriendLine({ f, children }: { f: FriendRow; children: React.ReactNode }
           </div>
         ) : null}
       </div>
-      <div className="flex shrink-0 gap-1">{children}</div>
+      <div className="flex shrink-0 items-center gap-1">
+        {children}
+        <SafetyMenu rider={{ userId: f.userId, name: f.name }} />
+      </div>
     </li>
   )
 }
@@ -173,6 +180,9 @@ export function FriendsTab() {
           Change what they see
         </button>{' '}
         in Settings → Community.
+      </p>
+      <p className="text-sm text-ink-dim">
+        Someone bothering you? Report or block them from the menu by their name, or write to <ContactEmail subject="CrankHog Community" />.
       </p>
     </div>
   )

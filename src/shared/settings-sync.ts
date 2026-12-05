@@ -20,6 +20,8 @@ export const SETTINGS_SYNC: Record<keyof AppSettings, Where> = {
   whatsNewSeen: 'device',
   upgrades: 'device',
   rideSnapshots: 'device',
+  // Month or week suits the screen: a week on the iPhone needn't turn the Mac's calendar into one.
+  calendar: 'device',
   // The Claude add-on is installed per Mac; two Macs mirroring one Google calendar would race.
   claude: 'device',
   googleCalendar: 'device',

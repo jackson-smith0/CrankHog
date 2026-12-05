@@ -223,6 +223,11 @@ export function createWebShim(): CrankHogBridge {
       return { paths: [], error: null }
     },
     'files.openUrl': async ({ url }) => {
+      // a mail link goes to the mail app: on the iPhone, Capacitor hands it to iOS (a Safari sheet takes only web pages)
+      if (url.startsWith('mailto:')) {
+        window.location.href = url
+        return { ok: true }
+      }
       if (native.isNative()) {
         await native.openUrl(url)
         return { ok: true }

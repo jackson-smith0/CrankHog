@@ -131,6 +131,12 @@ export const JourneyPrefsSchema = z.object({
   realMap: z.enum(['famous', 'all', 'off']).default('famous'),
 })
 
+/** How the Calendar page looks. */
+export const CalendarPrefsSchema = z.object({
+  /** A month at a time, or a week with room for every card's details. */
+  view: z.enum(['month', 'week']).default('month'),
+})
+
 /** In-app updates of the signed Mac app (electron-updater, from GitHub releases). */
 export const UpdatePrefsSchema = z.object({
   /** Check at launch and every few hours, and download in the background. Installing waits for a restart or quit. */
@@ -182,6 +188,12 @@ export const SharePrefsSchema = z.object({
 export const CommunityPrefsSchema = z.object({
   shareRides: z.boolean().default(true),
   share: SharePrefsSchema.default(SharePrefsSchema.parse({})),
+  /** The version of the Community terms this rider agreed to (core/community/safety.ts); null until they do. */
+  termsAgreed: z.string().max(20).nullable().default(null),
+  /** The terms version the question at launch asked about, answered either way: it asks once per version. */
+  termsAsked: z.string().max(20).nullable().default(null),
+  /** "Not now" to the terms turned sharing off; agreeing later turns it back on. */
+  sharingPaused: z.boolean().default(false),
 })
 
 export const AppSettingsSchema = z.object({
@@ -235,6 +247,7 @@ export const AppSettingsSchema = z.object({
   hud: HudPrefsSchema.default(HudPrefsSchema.parse({})),
   fan: FanPrefsSchema.default(FanPrefsSchema.parse({})),
   journeys: JourneyPrefsSchema.default(JourneyPrefsSchema.parse({})),
+  calendar: CalendarPrefsSchema.default(CalendarPrefsSchema.parse({})),
   updates: UpdatePrefsSchema.default(UpdatePrefsSchema.parse({})),
   groupRides: GroupRidePrefsSchema.default(GroupRidePrefsSchema.parse({})),
   cloud: CloudPrefsSchema.default(CloudPrefsSchema.parse({})),

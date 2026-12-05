@@ -312,3 +312,210 @@ describe.skipIf(!LIVE)('community, against a local Supabase', () => {
     expect((await a.community.feed()).activities).toEqual([])
   })
 })
+
+describe.skipIf(!LIVE)('community safety, against a local Supabase', () => {
+  let cfg: CloudConfig & { mail: string }
+  let catcher: Server
+  const caught: { body: { subject?: string; to?: string[]; text?: string } }[] = []
+  const run = `s${Date.now().toString(36)}`
+  const emails = { a: `ann-${run}@crankhog.test`, b: `bea-${run}@crankhog.test`, c: `cal-${run}@crankhog.test`, d: `dot-${run}@crankhog.test` }
+  const stores = { a: memoryStorage(), b: memoryStorage(), c: memoryStorage(), d: memoryStorage() }
+  const api: Record<'a' | 'b' | 'c' | 'd', CloudApi> = {} as never
+  const uid: Record<'a' | 'b' | 'c' | 'd', string> = {} as never
+  const token = (who: keyof typeof stores) => (JSON.parse(stores[who].getItem('crankhog-cloud')!) as { access_token: string }).access_token
+  const rest = (who: keyof typeof stores, path: string, init: RequestInit = {}) =>
+    fetch(`${cfg.url}/rest/v1/${path}`, { ...init, headers: { apikey: cfg.key, authorization: `Bearer ${token(who)}`, 'content-type': 'application/json', ...init.headers } })
+  const ride = (rideId: string, name = 'Tempo') => ({ rideId, startedAt: Date.now() - 3_600_000, name, kind: 'workout', movingS: 3600, distanceM: 30_000, climbM: 200, kj: 700, tss: 60, avgPower: 200, np: 210, avgHr: 140, ftpW: 250, weightKg: 80, powerTrace: [180, 220, 200], detail: null, streamsPath: null })
+  const feedOf = async (who: keyof typeof stores) => api[who].community.feed()
+  const rideIdsOf = async (who: keyof typeof stores) => (await feedOf(who)).activities.map((x) => x.rideId).sort()
+  const activityId = async (rideId: string) => (await api.b.community.feed()).activities.find((x) => x.rideId === rideId)!.id
+  const mailFor = async (n: number) => {
+    for (let i = 0; i < 40 && caught.length < n; i++) await new Promise((r) => setTimeout(r, 250))
+    return caught
+  }
+  const reportId = (where: string) => sql(`select id from public.reports where ${where} order by created_at desc limit 1`)
+
+  beforeAll(async () => {
+    cfg = localStack()
+    catcher = createServer((req, res) => {
+      let body = ''
+      req.on('data', (c: Buffer) => (body += c.toString()))
+      req.on('end', () => {
+        caught.push({ body: JSON.parse(body || '{}') })
+        res.writeHead(200, { 'content-type': 'application/json' }).end('{"id":"test"}')
+      })
+    })
+    await new Promise<void>((r) => catcher.listen(0, '0.0.0.0', r))
+    const port = (catcher.address() as AddressInfo).port
+    // no notify.to: sign-ups send nothing, and reports go to the published address
+    sql(
+      `delete from vault.secrets where name like 'notify.%';` +
+        `select vault.create_secret('re_test_key', 'notify.resend_key');` +
+        `select vault.create_secret('http://host.docker.internal:${port}/emails', 'notify.url');`,
+    )
+    for (const who of ['a', 'b', 'c', 'd'] as const) {
+      api[who] = await signUp(cfg, emails[who], stores[who])
+      await api[who].community.saveProfile({ displayName: { a: 'Ann', b: 'Bea', c: 'Cal', d: 'Dot' }[who], photo: null, ftpW: 250, weightKg: 70, shareRides: true })
+      uid[who] = (await api[who].community.profile())!.userId
+    }
+    // Ann, Bea and Cal are all friends; Dot is a stranger
+    for (const [x, y] of [['a', 'b'], ['a', 'c'], ['b', 'c']] as const) {
+      expect(await api[x].community.addFriend(emails[y])).toBe('requested')
+      expect(await api[y].community.addFriend(emails[x])).toBe('accepted')
+    }
+    await api.a.community.publish([ride('a1')])
+    await api.b.community.publish([ride('b1'), ride('b2', 'Hill repeats')])
+    await api.c.community.publish([ride('c1')])
+  }, 90_000)
+
+  afterAll(async () => {
+    sql(`delete from vault.secrets where name like 'notify.%';`)
+    await new Promise<void>((r) => catcher?.close(() => r()))
+  })
+
+  it('files a report as the rider who made it, holds the comment back from everyone but its author, and emails the moderator', async () => {
+    const b1 = await activityId('b1')
+    const said = await api.a.community.comment(b1, 'Nice and slow')
+    expect((await feedOf('c')).comments.map((x) => x.body)).toContain('Nice and slow')
+
+    await api.b.community.report('comment', said.id, 'harassment', 'Not the first time')
+    expect((await feedOf('b')).comments.map((x) => x.id)).not.toContain(said.id)
+    expect((await feedOf('c')).comments.map((x) => x.id)).not.toContain(said.id)
+    expect((await feedOf('a')).comments.map((x) => x.id)).toContain(said.id) // its author still sees it
+
+    // stored as Bea's, with whose it is and a copy filled in by the database
+    expect(sql(`select reporter = '${uid.b}' and rider = '${uid.a}' and content = 'Nice and slow' and status = 'open' from public.reports where target_id = '${said.id}'`)).toBe('t')
+    // Bea reads her own report; Ann reads none
+    expect(((await (await rest('b', 'reports?select=kind')).json()) as unknown[]).length).toBe(1)
+    expect(await (await rest('a', 'reports?select=kind')).json()).toEqual([])
+
+    const mail = (await mailFor(1)).at(-1)!.body
+    expect(mail.to).toEqual(['crankhogapp@gmail.com'])
+    expect(mail.subject).toBe('CrankHog report: a comment by Ann')
+    expect(mail.text).toContain(emails.b)
+    expect(mail.text).toContain(emails.a)
+    expect(mail.text).toContain('Bullying or harassment')
+    expect(mail.text).toContain('Not the first time')
+    expect(mail.text).toContain('Nice and slow')
+    const id = reportId(`target_id = '${said.id}'`)
+    expect(mail.text).toContain(`select public.moderate('${id}', 'remove');`)
+
+    // the same report again does nothing more, and sends nothing
+    const before = caught.length
+    await api.b.community.report('comment', said.id, 'spam', null)
+    expect(sql(`select count(*) from public.reports where target_id = '${said.id}'`)).toBe('1')
+    await new Promise((r) => setTimeout(r, 1500))
+    expect(caught.length).toBe(before)
+
+    // dismissed, it shows again; taken down, it's gone
+    expect(sql(`select public.moderate('${id}', 'dismiss')`)).toMatch(/Dismissed/)
+    expect((await feedOf('c')).comments.map((x) => x.id)).toContain(said.id)
+    expect(sql(`select public.moderate('${id}', 'remove')`)).toBe('Taken down.')
+    expect(sql(`select count(*) from public.comments where id = '${said.id}'`)).toBe('0')
+  })
+
+  it('won’t take a report of something the rider can’t see, of their own, or in someone else’s name', async () => {
+    const b1 = await activityId('b1')
+    await expect(api.d.community.report('ride', b1, 'spam', null)).rejects.toThrow(/isn.t there to report/)
+    await expect(api.b.community.report('ride', b1, 'spam', null)).rejects.toThrow(/isn.t there to report/)
+    await expect(api.d.community.report('rider', uid.b, 'spam', null)).rejects.toThrow(/isn.t there to report/)
+    // a report sent straight to the API naming Ann as the reporter is still Cal's
+    const res = await rest('c', 'reports', { method: 'POST', body: JSON.stringify({ reporter: uid.a, kind: 'ride', target_id: b1, reason: 'other' }) })
+    expect(res.status).toBeLessThan(300)
+    expect(sql(`select reporter = '${uid.c}' from public.reports where target_id = '${b1}'`)).toBe('t')
+    // and no rider can change a report or act as the moderator
+    const patch = await rest('c', `reports?target_id=eq.${b1}`, { method: 'PATCH', body: JSON.stringify({ status: 'dismissed' }) })
+    expect(patch.status).toBeGreaterThanOrEqual(400)
+    const moderate = await rest('b', 'rpc/moderate', { method: 'POST', body: JSON.stringify({ p_report: reportId(`target_id = '${b1}'`), p_action: 'dismiss' }) })
+    expect(moderate.status).toBeGreaterThanOrEqual(400)
+    expect(sql(`select status from public.reports where target_id = '${b1}'`)).toBe('open')
+  })
+
+  it('holds a reported ride back from its rider’s friends, and keeps a taken-down ride hidden when it’s sent again', async () => {
+    // Cal reported b1 in the test before
+    expect(await rideIdsOf('c')).not.toContain('b1')
+    expect(await rideIdsOf('a')).not.toContain('b1')
+    expect(await rideIdsOf('b')).toContain('b1') // still Bea's own
+    expect(await api.a.community.ride(await activityId('b1'))).toBeNull()
+    sql(`select public.moderate('${reportId(`target_id = '${await activityId('b1')}'`)}', 'remove')`)
+    await api.b.community.publish([ride('b1', 'Tempo, renamed')])
+    expect(await rideIdsOf('a')).not.toContain('b1')
+    expect(await rideIdsOf('a')).toContain('b2')
+  })
+
+  it('shows a reported rider as "Rider" with no photo until the moderator decides', async () => {
+    await api.c.community.saveProfile({ displayName: 'Cal', photo: 'data:image/jpeg;base64,AAAA', ftpW: 250, weightKg: 70, shareRides: true })
+    await api.a.community.report('rider', uid.c, 'offensive', null)
+    const cal = (await api.b.community.friends()).find((f) => f.userId === uid.c)!
+    expect(cal).toEqual(expect.objectContaining({ name: 'Rider', photo: null }))
+    expect(caught.at(-1)!.body.subject).toBe('CrankHog report: a name or photo by Cal')
+    sql(`select public.moderate('${reportId(`target_id = '${uid.c}'`)}', 'dismiss')`)
+    expect((await api.b.community.friends()).find((f) => f.userId === uid.c)!.name).toBe('Cal')
+  })
+
+  it('blocks: the friendship ends, neither sees the other anywhere, and the blocked rider can’t find or add them', async () => {
+    const c1 = (await feedOf('a')).activities.find((x) => x.rideId === 'c1')!.id
+    const a1 = (await feedOf('b')).activities.find((x) => x.rideId === 'a1')!.id
+    await api.b.community.comment(c1, 'From Bea on Cal’s ride')
+    await api.b.community.kudos(c1, true)
+    await api.a.community.comment(c1, 'From Ann on Cal’s ride')
+    await api.b.community.comment(a1, 'From Bea on Ann’s ride')
+
+    await api.a.community.block(uid.b)
+
+    expect((await api.a.community.friends()).map((f) => f.userId)).not.toContain(uid.b)
+    expect((await api.b.community.friends()).map((f) => f.userId)).not.toContain(uid.a)
+    expect(await rideIdsOf('a')).not.toContain('b2')
+    expect(await rideIdsOf('b')).not.toContain('a1')
+    // on Cal's ride, which both can see, each loses the other's comments and kudos
+    const annSees = await feedOf('a')
+    expect(annSees.comments.map((x) => x.body)).not.toContain('From Bea on Cal’s ride')
+    expect(annSees.kudos.map((k) => k.userId)).not.toContain(uid.b)
+    expect((await feedOf('b')).comments.map((x) => x.body)).not.toContain('From Ann on Cal’s ride')
+    expect((await feedOf('c')).comments.map((x) => x.body)).toEqual(expect.arrayContaining(['From Bea on Cal’s ride', 'From Ann on Cal’s ride']))
+    // Bea's comment on Ann's own ride is gone altogether
+    expect(sql(`select count(*) from public.comments where body = 'From Bea on Ann’s ride'`)).toBe('0')
+    // and no way back in
+    expect(await api.b.community.addFriend(emails.a)).toBe('not_found')
+    expect(await api.a.community.addFriend(emails.b)).toBe('blocked')
+    await expect(api.b.community.comment(a1, 'Let me in')).rejects.toThrow()
+    // Ann sees whom she blocked; Bea can't see that she was
+    expect((await api.a.community.blocks()).map((r) => [r.userId, r.name])).toEqual([[uid.b, 'Bea']])
+    expect(await api.b.community.blocks()).toEqual([])
+    expect(await (await rest('b', 'blocks?select=blocker')).json()).toEqual([])
+    // Ann can still report Bea after blocking her
+    await api.a.community.report('rider', uid.b, 'harassment', null)
+
+    await api.a.community.unblock(uid.b)
+    expect(await api.a.community.blocks()).toEqual([])
+    expect(await rideIdsOf('a')).not.toContain('b2') // unblocking doesn't make them friends again
+    expect(await api.a.community.addFriend(emails.b)).toBe('requested')
+    expect(await api.b.community.addFriend(emails.a)).toBe('accepted')
+    sql(`select public.moderate('${reportId(`target_id = '${uid.b}'`)}', 'dismiss')`)
+  })
+
+  it('takes a banned rider out of Community, and leaves their own data alone', async () => {
+    await api.c.community.report('rider', uid.d, 'spam', null).catch(() => undefined) // a stranger: refused
+    expect(await api.d.community.addFriend(emails.c)).toBe('requested')
+    await api.c.community.report('rider', uid.d, 'spam', null) // a request counts
+    const id = reportId(`target_id = '${uid.d}'`)
+    expect(sql(`select public.moderate('${id}', 'ban')`)).toMatch(/out of Community/)
+    expect((await api.c.community.friends()).map((f) => f.userId)).not.toContain(uid.d)
+    expect(await api.d.community.addFriend(emails.c)).toBe('banned')
+    expect(await api.c.community.addFriend(emails.d)).toBe('not_found')
+    await api.d.community.publish([ride('d1')])
+    expect(await rideIdsOf('d')).toEqual(['d1'])
+    sql(`select public.ban_rider('${uid.d}', null, false)`)
+    expect(await api.c.community.addFriend(emails.d)).toBe('requested')
+  })
+
+  it('records the terms a rider agreed to, and keeps signed-out callers out', async () => {
+    await api.a.community.agreeToTerms('2026-12-02')
+    expect(sql(`select version from public.community_terms where user_id = '${uid.a}'`)).toBe('2026-12-02')
+    const anon = (path: string, body: unknown) => fetch(`${cfg.url}/rest/v1/${path}`, { method: 'POST', headers: { apikey: cfg.key, 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    expect((await anon('rpc/block_rider', { p_other: uid.a })).status).toBeGreaterThanOrEqual(400)
+    expect((await anon('reports', { kind: 'rider', target_id: uid.a, reason: 'spam' })).status).toBeGreaterThanOrEqual(400)
+    const read = await fetch(`${cfg.url}/rest/v1/reports?select=id`, { headers: { apikey: cfg.key } })
+    expect(read.status === 200 ? await read.json() : []).toEqual([])
+  })
+})

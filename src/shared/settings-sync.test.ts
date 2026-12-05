@@ -14,6 +14,7 @@ describe('settings sync', () => {
       rememberedDevices: [{ role: 'trainer', chooserId: 'abc', name: 'KICKR', lastConnectedAt: 1 }],
       exportDir: '/Users/ray/Rides',
       cloud: { deviceId: 'mac-1' },
+      calendar: { view: 'week' },
     })
     const phone = mergeSettings(DEFAULT_SETTINGS, { coach: { voiceName: 'Daniel' }, cloud: { deviceId: 'phone-1' } })
     const merged = mergeSettings(phone, riderSettings(mac))
@@ -27,6 +28,8 @@ describe('settings sync', () => {
     expect(merged.rememberedDevices).toEqual([])
     expect(merged.exportDir).toBeNull()
     expect(merged.cloud.deviceId).toBe('phone-1')
+    // month or week suits the screen it was picked on
+    expect(merged.calendar.view).toBe('month')
   })
 
   it('keeps the device part, including the voice, for the cloud copy', () => {

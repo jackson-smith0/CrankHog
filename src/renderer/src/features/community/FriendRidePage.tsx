@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from '@tanstack/react-router'
+import { Link, useNavigate, useParams } from '@tanstack/react-router'
 import { gunzipSync, strFromU8 } from 'fflate'
 import { ArrowLeft } from 'lucide-react'
 import type { SharedActivity } from '@core/community/activity'
@@ -15,7 +15,9 @@ import { Markdown } from '../../ui/Markdown'
 import { PageHeader } from '../../ui/PageHeader'
 import { formatDateTime, formatDuration } from '../../ui/format'
 import { FtpTestNote, Laps, Streams, SummaryGrid, Zones } from '../history/RideDetailPage'
+import { SafetyDialogs, SafetyMenu } from './safety'
 import { Empty } from './shared'
+import { TermsGate } from './TermsGate'
 
 /** The page fields a shared ride may leave out, filled so History's parts can show it. */
 function asSummary(a: SharedActivity): RideSummary | null {
@@ -43,8 +45,20 @@ function TheirNotes({ r, name }: { r: RideSummary; name: string }) {
 
 /** A friend's ride, the way they see it in their History: whatever they share of it. */
 export function FriendRidePage() {
+  return (
+    <TermsGate>
+      <FriendRide />
+      <SafetyDialogs />
+    </TermsGate>
+  )
+}
+
+function FriendRide() {
   const { activityId } = useParams({ from: '/community/ride/$activityId' })
-  const names = namesOf(useCommunity((s) => s))
+  const navigate = useNavigate()
+  const state = useCommunity((s) => s)
+  const names = namesOf(state)
+  const [reported, setReported] = useState(false)
   const [activity, setActivity] = useState<SharedActivity | null | undefined>(undefined)
   const [streams, setStreams] = useState<RideStreams | null | undefined>(undefined)
   const [error, setError] = useState<string | null>(null)
@@ -74,14 +88,35 @@ export function FriendRidePage() {
   const wrap = (body: React.ReactNode) => <div className="mx-auto max-w-6xl px-4 pb-12 md:px-8">{body}</div>
 
   if (error) return wrap(<Empty title="Couldn't load this ride">{error}</Empty>)
+  if (reported)
+    return wrap(
+      <Empty title="Reported">
+        This ride is hidden for you now, and the developer will act on your report within 24 hours.
+        <div className="mt-4">{back}</div>
+      </Empty>,
+    )
   if (activity === undefined) return wrap(<div className="p-10 text-ink-faint">Loading…</div>)
   if (activity === null) return wrap(<Empty title="This ride isn't shared with you">Its rider may have stopped sharing it, or you're no longer friends.</Empty>)
 
   const name = names.get(activity.userId)?.name ?? 'A friend'
+  const mine = activity.userId === state.profile?.userId
   const ride = asSummary(activity)
+  const actions = (
+    <div className="flex items-center gap-1">
+      {back}
+      {!mine && (
+        <SafetyMenu
+          rider={{ userId: activity.userId, name }}
+          activityId={activity.id}
+          onReported={(kind) => kind === 'ride' && setReported(true)}
+          onBlocked={() => void navigate({ to: '/community', search: { tab: 'feed' } })}
+        />
+      )}
+    </div>
+  )
   return wrap(
     <>
-      <PageHeader title={activity.name} subtitle={`${name} · ${formatDateTime(activity.startedAt)} · ${formatDuration(activity.movingS)} moving`} actions={back} />
+      <PageHeader title={activity.name} subtitle={`${name} · ${formatDateTime(activity.startedAt)} · ${formatDuration(activity.movingS)} moving`} actions={actions} />
       {!ride ? (
         <Empty title="Just the summary">{name} shares the feed card for their rides, not the whole ride.</Empty>
       ) : (

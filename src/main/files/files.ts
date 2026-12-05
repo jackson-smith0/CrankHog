@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, normalize, sep } from 'node:path'
 import { BIKE_FUND_HOSTS } from '@core/support/bike-fund'
+import { CONTACT_HOSTS, isContactMailto } from '@core/support/contact'
 
 /** Hosts CrankHog may open in the system browser. */
 export const EXTERNAL_ALLOWLIST = [
@@ -16,11 +17,14 @@ export const EXTERNAL_ALLOWLIST = [
   'platform.openai.com',
   'ollama.com',
   ...BIKE_FUND_HOSTS,
+  ...CONTACT_HOSTS,
 ]
 
 export function isAllowedExternal(url: string): boolean {
   try {
     const u = new URL(url)
+    // the one mail link: to the developer (core/support/contact.ts)
+    if (u.protocol === 'mailto:') return isContactMailto(url)
     return u.protocol === 'https:' && EXTERNAL_ALLOWLIST.includes(u.hostname)
   } catch {
     return false

@@ -42,5 +42,15 @@ export async function runCommunityOp(api: CommunityApi, op: CommunityOp): Promis
       return api.entries(op.challengeIds)
     case 'join':
       return api.join(op.challengeId, op.on)
+    case 'report':
+      return api.report(op.kind, op.targetId, op.reason, op.note)
+    case 'block':
+      return api.block(op.other)
+    case 'unblock':
+      return api.unblock(op.other)
+    case 'blocks':
+      return api.blocks()
+    case 'agreeToTerms':
+      return api.agreeToTerms(op.version)
   }
 }

@@ -3,11 +3,13 @@
 // nav can show a request waiting. Nothing runs signed out.
 import { createStore, useStore } from 'zustand'
 import type { FriendRow, MyProfile, ProfilePush } from '@cloud/community'
+import { cleanText } from '@core/community/filter'
+import { answerTerms, COMMUNITY_TERMS_VERSION } from '@core/community/safety'
 import { currentFtp, currentProfile } from '../db/athlete-repo'
 import { db } from '../db/db'
 import { readRider } from '../db/rider'
 import { afterEachSync, bridgeCloud, cloudStore } from '../cloud/runtime'
-import { settingsStore } from '../stores/settings'
+import { patchSettings, settingsStore } from '../stores/settings'
 import { community } from './client'
 import { publishCommunity } from './publish'
 
@@ -30,7 +32,7 @@ export async function myProfile(): Promise<ProfilePush> {
   const ftpW = ftp && show ? Math.round(ftp.ftpW) : null
   const weightKg = show ? (profile?.weightKg ?? null) : null
   return {
-    displayName: rider.name?.trim().slice(0, 40) || 'Rider',
+    displayName: cleanText(rider.name?.trim().slice(0, 40) ?? '') || 'Rider',
     photo: rider.photo && rider.photo.length <= MAX_PHOTO ? rider.photo : null,
     ftpW: ftpW !== null && ftpW >= 30 && ftpW <= 800 ? ftpW : null,
     weightKg: weightKg !== null && weightKg >= 25 && weightKg <= 250 ? Math.round(weightKg * 10) / 10 : null,
@@ -63,6 +65,18 @@ export async function publishNow(): Promise<void> {
   if (!cloudStore.getState().status.signedIn) return
   await publish()
   await refreshCommunity()
+}
+
+/**
+ * The rider's answer to the Community terms, from the question at launch or the
+ * Community page (signing up agrees in Settings → Account). Agreeing is
+ * recorded in the cloud too, and friends get any change to sharing at once.
+ */
+export async function answerCommunityTerms(agree: boolean): Promise<void> {
+  await patchSettings({ community: answerTerms(settingsStore.getState().community, agree) })
+  // the cloud keeps when each rider agreed; Community works on if it can't be reached just now
+  if (agree) await community.agreeToTerms(COMMUNITY_TERMS_VERSION).catch(() => undefined)
+  await publishNow().catch(() => undefined)
 }
 
 export function startCommunity(): void {

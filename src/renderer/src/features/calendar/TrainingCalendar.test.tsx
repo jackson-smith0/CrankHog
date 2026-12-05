@@ -1,16 +1,17 @@
 import 'fake-indexeddb/auto'
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { RideSummary } from '@core/ride/types'
 import { addDays, dateKey } from '@core/workout/schedule'
 import { db } from '../../db/db'
-import { MonthCalendar } from './MonthCalendar'
-import { calendarMonth } from './calendar'
+import { TrainingCalendar } from './TrainingCalendar'
+import { calendarMonth, monthCursor, weekCursor, weekStart } from './calendar'
 import { hoursMinutes, workoutPreview } from './preview'
 import { BUILTINS } from '../../workouts/library'
 import { DEFAULT_FTP_W } from '../../db/athlete-repo'
 import { settingsStore } from '../../stores/settings'
 import { DEFAULT_SETTINGS } from '@shared/settings'
+import { createWebShim } from '../../platform/web-shim'
 
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => async () => undefined }))
 
@@ -48,9 +49,9 @@ const inMonth = (offset: number) => {
   return key.slice(0, 7) === today.slice(0, 7) ? key : null
 }
 
-describe('MonthCalendar', () => {
+describe('TrainingCalendar', () => {
   it('highlights today and greys the days before it', async () => {
-    render(<MonthCalendar />)
+    render(<TrainingCalendar />)
     const cell = await appears(`[data-date="${today}"]`)
     expect(cell.getAttribute('data-today')).toBe('true')
     // yesterday and tomorrow are on the grid unless the month starts or ends with a whole week (February 2027)
@@ -70,7 +71,7 @@ describe('MonthCalendar', () => {
       { id: 'missed', date: missedDay, workoutId: 'builtin:vo2max-5x4', workout: null, name: 'VO2', source: 'manual', createdAt: 2 },
     ])
     await db().rides.put(ride('r1', past, 'builtin:sweet-spot-3x12', 60))
-    render(<MonthCalendar />)
+    render(<TrainingCalendar />)
     // the chips' own markers: role queries are slow under a loaded test run
     const doneChip = await appears(`[data-date="${past}"] [data-testid="calendar-ride"][data-done="true"]`)
     expect(doneChip.getAttribute('data-done')).toBe('true')
@@ -82,7 +83,7 @@ describe('MonthCalendar', () => {
   it('shows each week’s planned and completed volume beside it', async () => {
     const day = inMonth(1) ?? inMonth(-1)!
     await db().schedule.put({ id: 'p', date: day, workoutId: 'builtin:sweet-spot-3x12', workout: null, name: 'Sweet spot', source: 'manual', createdAt: 1 })
-    render(<MonthCalendar />)
+    render(<TrainingCalendar />)
     await waitFor(() => expect(screen.getAllByTestId('week-volume').some((w) => /Planned/.test(w.textContent ?? ''))).toBe(true), { timeout: 5000 })
     const week = screen.getAllByTestId('week-volume').find((w) => /Planned/.test(w.textContent ?? ''))!
     // Sweet spot 3×12 is about an hour at the default FTP
@@ -97,7 +98,7 @@ describe('MonthCalendar', () => {
       { id: 'run', startedAt: dayMs(day, 7), sport: 'running', subSport: null, name: 'Morning run', movingS: 2400, distanceM: 8000, avgHr: 150, maxHr: 170, hrLoad: 45, trainingEffect: null, garminLoad: null, device: null, fileName: 'run.fit' },
       { id: 'sq', startedAt: dayMs(day, 20), sport: 'racket', subSport: 'squash', name: 'Evening squash', movingS: 3600, distanceM: null, avgHr: 160, maxHr: 185, hrLoad: 70, trainingEffect: null, garminLoad: null, device: null, fileName: 'squash.fit' },
     ])
-    render(<MonthCalendar />)
+    render(<TrainingCalendar />)
     // the planned ride's length comes once the library has loaded
     await waitFor(
       () => {
@@ -120,7 +121,7 @@ describe('MonthCalendar', () => {
     // a CSS set planned by distance alone, and a swim done
     await db().schedule.put({ id: 'ps', date: day, workoutId: null, workout: null, name: 'CSS 10x100', source: 'manual', sport: 'swim', session: { distanceM: 1800 }, createdAt: 1 })
     await db().activities.put({ id: 'sw', startedAt: dayMs(day, 7), sport: 'swimming', subSport: 'lap_swimming', name: 'Morning swim', movingS: 2400, distanceM: 2000, avgHr: null, maxHr: null, hrLoad: 40, trainingEffect: null, garminLoad: null, device: null, fileName: 'swim.fit', source: 'fit', group: 'swim' })
-    render(<MonthCalendar />)
+    render(<TrainingCalendar />)
     await waitFor(
       () => {
         const row = screen.getAllByTestId('week-volume').map((w) => w.querySelector('[data-sport="swim"]')).find(Boolean)
@@ -134,7 +135,7 @@ describe('MonthCalendar', () => {
     const day = inMonth(-1) ?? inMonth(1)!
     await db().schedule.put({ id: 'ps', date: day, workoutId: null, workout: null, name: 'CSS 10x100', source: 'manual', sport: 'swim', session: { distanceM: 1800 }, createdAt: 1 })
     await db().schedule.put({ id: 'pt', date: day, workoutId: null, workout: null, name: 'Easy swim', source: 'manual', sport: 'swim', session: { durationS: 2700 }, createdAt: 2 })
-    render(<MonthCalendar />)
+    render(<TrainingCalendar />)
     await waitFor(
       () => {
         const row = screen.getAllByTestId('week-volume').map((w) => w.querySelector('[data-sport="swim"]')).find(Boolean)
@@ -147,7 +148,7 @@ describe('MonthCalendar', () => {
   it('shows fitness and form at each week’s end, projected after today', async () => {
     // a ride last month, so every week of this one has fitness
     await db().rides.put(ride('old', addDays(today, -35), 'builtin:sweet-spot-3x12', 300))
-    render(<MonthCalendar />)
+    render(<TrainingCalendar />)
     await waitFor(() => expect(screen.getAllByTestId('week-fitness').length).toBeGreaterThan(0), { timeout: 5000 })
     const weeks = screen.getAllByTestId('week-fitness')
     expect(weeks.at(-1)!.textContent).toMatch(/Fitness \d+.*Form/)
@@ -170,7 +171,7 @@ describe('MonthCalendar', () => {
     ])
     if (doneDay) await db().rides.put(ride('r1', doneDay, 'builtin:sweet-spot-3x12', 60))
     const ss = workoutPreview(BUILTINS.find((w) => w.id === 'builtin:sweet-spot-3x12')!, DEFAULT_FTP_W)
-    render(<MonthCalendar />)
+    render(<TrainingCalendar />)
 
     // the card shows first; its numbers and shape follow once the library has loaded
     const card = `[data-date="${ahead}"] [data-testid="calendar-planned"][aria-label^="Sweet spot"]`
@@ -189,5 +190,128 @@ describe('MonthCalendar', () => {
       expect((await appears(`${done} [data-testid="calendar-card-stats"]`)).textContent).toContain(`${ss.avgW} W`)
       expect((await appears(`${done} [data-testid="calendar-card-shape"]`)).className).not.toMatch(/opacity-45/)
     }
+  })
+})
+
+describe('TrainingCalendar: a week at a time', () => {
+  const week = () => settingsStore.setState({ ...DEFAULT_SETTINGS, calendar: { view: 'week' } }, true)
+  const days = () => [...document.querySelectorAll<HTMLElement>('[data-testid="ride-calendar"] [data-date]')].map((d) => d.getAttribute('data-date'))
+  const thisWeek = () => Array.from({ length: 7 }, (_, i) => addDays(weekStart(today), i))
+  const longName = 'Saturday long ride with the club, out to the coast and back over the hills'
+
+  it('switches between the month and the week, and keeps the choice', async () => {
+    localStorage.clear()
+    const before = window.crankhog
+    window.crankhog = createWebShim()
+    onTestFinished(() => {
+      window.crankhog = before
+      localStorage.clear()
+    })
+    render(<TrainingCalendar />)
+    await appears(`[data-date="${today}"]`)
+    expect(document.querySelector('[data-testid="ride-calendar"]')!.getAttribute('data-view')).toBe('month')
+    await act(async () => {
+      fireEvent.click(screen.getByRole('radio', { name: 'Week' }))
+      await new Promise<void>((r) => setTimeout(r, 0))
+    })
+    expect(settingsStore.getState().calendar.view).toBe('week')
+    expect(await window.crankhog.invoke('settings.get', {})).toMatchObject({ calendar: { view: 'week' } })
+    await waitFor(() => expect(days()).toEqual(thisWeek()))
+    expect(screen.getByTestId('calendar-week')).toBeTruthy()
+  })
+
+  it('shows every card of a day in full: whole names, time, distance and load, and no "+ more"', async () => {
+    week()
+    await db().schedule.bulkPut([
+      { id: 'p1', date: today, workoutId: 'builtin:sweet-spot-3x12', workout: null, name: 'Sweet spot', source: 'manual', createdAt: 1 },
+      { id: 'p2', date: today, workoutId: null, workout: null, name: 'CSS 10x100', source: 'manual', sport: 'swim', session: { durationS: 2700, distanceM: 2000, load: 40 }, createdAt: 2 },
+    ])
+    await db().rides.put({ ...ride('r1', today, 'none', 60), name: longName, distanceM: 30_000 })
+    await db().activities.put({ id: 'run', startedAt: dayMs(today, 7), sport: 'running', subSport: null, name: 'Morning run', movingS: 2400, distanceM: 8000, avgHr: 150, maxHr: 170, hrLoad: 45, trainingEffect: null, garminLoad: null, device: null, fileName: 'run.fit' })
+    render(<TrainingCalendar />)
+    await waitFor(() => expect(days()).toEqual(thisWeek()))
+    const cell = await appears(`[data-date="${today}"]`)
+    // four cards, where the month shows three and "+1 more"
+    await waitFor(() => expect(cell.querySelectorAll('[data-testid="calendar-ride"], [data-testid="calendar-activity"], [data-testid="calendar-planned"]')).toHaveLength(4))
+    expect(cell.textContent).not.toMatch(/more/)
+    // the name wraps instead of being cut short
+    const rideCard = cell.querySelector<HTMLElement>('[data-testid="calendar-ride"]')!
+    expect(rideCard.textContent).toContain(longName)
+    expect(rideCard.querySelector('.truncate')).toBeNull()
+    expect(rideCard.querySelector('[data-testid="calendar-card-stats"]')!.textContent).toBe('1h 00m· 18.6 mi· 60 TSS')
+    expect(cell.querySelector('[data-testid="calendar-activity"] [data-testid="calendar-card-stats"]')!.textContent).toBe('40m· 5 mi· 45 TSS')
+    expect(cell.querySelector('[data-testid="calendar-planned"][data-sport="swim"] [data-testid="calendar-card-stats"]')!.textContent).toBe('45m · 2,187 yd· 40 TSS')
+    // a bike workout: length, watts and planned load, and its shape even on a phone
+    const ss = workoutPreview(BUILTINS.find((w) => w.id === 'builtin:sweet-spot-3x12')!, DEFAULT_FTP_W)
+    const bike = `[data-date="${today}"] [data-testid="calendar-planned"][data-sport="ride"]`
+    expect((await appears(`${bike} [data-testid="calendar-card-stats"]`)).textContent).toMatch(new RegExp(`^${hoursMinutes(ss.plannedS)}· ${ss.avgW} W· \\d+ TSS$`))
+    expect((await appears(`${bike} [data-testid="calendar-card-shape"]`)).classList.contains('hidden')).toBe(false)
+  })
+
+  it('shows the week’s planned and done volume, by sport, with fitness and form at its end', async () => {
+    week()
+    await db().rides.put(ride('old', addDays(today, -35), 'builtin:sweet-spot-3x12', 300))
+    await db().schedule.put({ id: 'p', date: today, workoutId: 'builtin:sweet-spot-3x12', workout: null, name: 'Sweet spot', source: 'manual', createdAt: 1 })
+    render(<TrainingCalendar />)
+    const summary = await appears('[data-testid="week-summary"]')
+    await waitFor(() => expect(summary.querySelector('[data-sport="ride"]')?.textContent).toMatch(/Ride0m \/ 1h/), { timeout: 5000 })
+    expect(summary.textContent).toMatch(/Planned.*Done/)
+    await waitFor(() => expect(summary.querySelector('[data-testid="week-fitness"]')?.textContent).toMatch(/Fitness \d+.*Form/))
+    expect(screen.getByTestId('calendar-summary').textContent).toMatch(/0 rides · 0m · 0 TSS · 1 planned/)
+  })
+
+  it('steps a week at a time and comes back to this week', async () => {
+    week()
+    render(<TrainingCalendar />)
+    await waitFor(() => expect(days()).toEqual(thisWeek()))
+    expect(screen.queryByRole('button', { name: 'This week' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Next week' }))
+    await waitFor(() => expect(days()).toEqual(thisWeek().map((d) => addDays(d, 7))))
+    fireEvent.click(screen.getByRole('button', { name: 'Previous week' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Previous week' }))
+    await waitFor(() => expect(days()).toEqual(thisWeek().map((d) => addDays(d, -7))))
+    fireEvent.click(screen.getByRole('button', { name: 'This week' }))
+    await waitFor(() => expect(days()).toEqual(thisWeek()))
+    expect(document.querySelector('[data-today]')!.getAttribute('data-date')).toBe(today)
+  })
+
+  it('stays near the same dates when the view changes: a week ahead shows its month, a month ahead its first week', async () => {
+    week()
+    const month = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' })
+    render(<TrainingCalendar />)
+    await waitFor(() => expect(days()).toEqual(thisWeek()))
+    for (let i = 0; i < 5; i++) fireEvent.click(screen.getByRole('button', { name: 'Next week' }))
+    const thursday = weekCursor(addDays(weekStart(today), 35), today)
+    await waitFor(() => expect(days()[0]).toBe(weekStart(thursday)))
+    act(() => settingsStore.setState({ ...settingsStore.getState(), calendar: { view: 'month' } }))
+    const at = new Date(dayMs(thursday))
+    expect(screen.getByTestId('calendar-month').textContent).toBe(month.format(at))
+    fireEvent.click(screen.getByRole('button', { name: 'Next month' }))
+    const next = new Date(at.getFullYear(), at.getMonth() + 1, 1)
+    act(() => settingsStore.setState({ ...settingsStore.getState(), calendar: { view: 'week' } }))
+    await waitFor(() => expect(days()[0]).toBe(weekStart(monthCursor(next.getFullYear(), next.getMonth(), today))))
+  })
+
+  it('moves on to the new week at midnight when it was showing today', () => {
+    // Sunday 6 December 2026, a minute before midnight; the page's clock ticks once a minute
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+    onTestFinished(() => void vi.useRealTimers())
+    vi.setSystemTime(new Date(2026, 11, 6, 23, 59, 30))
+    week()
+    render(<TrainingCalendar />)
+    expect(days()[0]).toBe('2026-11-30')
+    act(() => void vi.advanceTimersByTime(60_000))
+    expect(days()).toEqual(['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13'])
+    expect(document.querySelector('[data-today]')!.getAttribute('data-date')).toBe('2026-12-07')
+    expect(screen.queryByRole('button', { name: 'This week' })).toBeNull()
+  })
+
+  it('opens a day from its number, as the month does', async () => {
+    week()
+    const onDay = vi.fn()
+    render(<TrainingCalendar onDay={onDay} />)
+    const cell = await appears(`[data-date="${today}"]`)
+    fireEvent.click(within(cell).getByTestId('calendar-day-menu'))
+    expect(onDay).toHaveBeenCalledWith(expect.objectContaining({ key: today, isToday: true }))
   })
 })

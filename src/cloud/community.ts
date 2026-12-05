@@ -1,8 +1,13 @@
 // Friends, the feed, kudos, comments and challenge entries
-// (supabase/migrations/*_community.sql). Row-level security decides what a
-// rider can see: their own things, and their friends'.
+// (supabase/migrations/*_community.sql), and reports and blocks
+// (*_community_safety.sql). Row-level security decides what a rider can see:
+// their own things, and their friends', less anything reported or blocked.
+// Whatever riders wrote goes through the word filter on its way down too, so
+// text from an older app or straight from the API is masked the same.
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { ActivityPush, FeedActivity, SharedActivity } from '@core/community/activity'
+import { cleanText, hasBlockedWords } from '@core/community/filter'
+import type { ReportKind, ReportReason } from '@core/community/safety'
 import type { SharedRide } from '@core/community/share'
 
 export interface MyProfile {
@@ -27,7 +32,18 @@ export interface FriendRow {
   since: number
 }
 
-export type AddFriendResult = 'requested' | 'accepted' | 'pending' | 'already' | 'self' | 'not_found' | 'no_profile'
+/** Why a comment with a listed word (core/community/filter.ts) isn't posted. */
+export const COMMENT_REFUSED = 'Community doesn’t allow one of the words in that comment. Change it and post again.'
+
+export type AddFriendResult = 'requested' | 'accepted' | 'pending' | 'already' | 'self' | 'not_found' | 'no_profile' | 'blocked' | 'banned'
+
+/** A rider this rider blocked (Settings → Community). */
+export interface BlockedRider {
+  userId: string
+  name: string
+  photo: string | null
+  since: number
+}
 
 export interface Kudos {
   activityId: string
@@ -77,7 +93,7 @@ const fromActivity = (r: ActivityRow): FeedActivity => ({
   userId: r.user_id,
   rideId: r.ride_id,
   startedAt: Date.parse(r.started_at),
-  name: r.name,
+  name: cleanText(r.name),
   kind: r.kind,
   movingS: r.moving_s,
   distanceM: r.distance_m,
@@ -93,6 +109,17 @@ const fromActivity = (r: ActivityRow): FeedActivity => ({
   hasDetail: r.has_detail,
   hasStreams: r.streams_path !== null,
 })
+
+/** A shared ride page with what its rider wrote masked. */
+function cleanDetail(d: SharedRide | null): SharedRide | null {
+  if (!d) return d
+  const out: SharedRide = { ...d }
+  if (typeof out.name === 'string') out.name = cleanText(out.name)
+  if (typeof out.workoutName === 'string') out.workoutName = cleanText(out.workoutName)
+  if (typeof out.notes === 'string') out.notes = cleanText(out.notes)
+  if (typeof out.debrief === 'string') out.debrief = cleanText(out.debrief)
+  return out
+}
 
 const toActivity = (a: ActivityPush, userId: string) => ({
   user_id: userId,
@@ -154,7 +181,7 @@ export class CommunityApi {
       direction: FriendRow['direction']
       since: string
     }[]
-    return (rows ?? []).map((r) => ({ userId: r.user_id, name: r.display_name, photo: r.photo, ftpW: r.ftp_w, weightKg: r.weight_kg, direction: r.direction, since: Date.parse(r.since) }))
+    return (rows ?? []).map((r) => ({ userId: r.user_id, name: cleanText(r.display_name), photo: r.photo, ftpW: r.ftp_w, weightKg: r.weight_kg, direction: r.direction, since: Date.parse(r.since) }))
   }
 
   /** By email address or friend code. */
@@ -196,7 +223,7 @@ export class CommunityApi {
   async ride(activityId: string): Promise<SharedActivity | null> {
     const rows = await this.check(this.client.from('activities').select(`${ACTIVITY_COLUMNS},detail`).eq('id', activityId).limit(1))
     const r = (rows as (ActivityRow & { detail: SharedRide | null })[])[0]
-    return r ? { ...fromActivity(r), detail: r.detail } : null
+    return r ? { ...fromActivity(r), detail: cleanDetail(r.detail) } : null
   }
 
   /** A ride's charts (gzipped JSON, share.ts sharedStreams), or null when its rider doesn't share them. */
@@ -222,7 +249,7 @@ export class CommunityApi {
     return {
       activities,
       kudos: (kudos as { activity_id: string; user_id: string }[]).map((k) => ({ activityId: k.activity_id, userId: k.user_id })),
-      comments: (comments as { id: string; activity_id: string; user_id: string; body: string; created_at: string }[]).map((c) => ({ id: c.id, activityId: c.activity_id, userId: c.user_id, body: c.body, at: Date.parse(c.created_at) })),
+      comments: (comments as { id: string; activity_id: string; user_id: string; body: string; created_at: string }[]).map((c) => ({ id: c.id, activityId: c.activity_id, userId: c.user_id, body: cleanText(c.body), at: Date.parse(c.created_at) })),
     }
   }
 
@@ -233,6 +260,7 @@ export class CommunityApi {
   }
 
   async comment(activityId: string, body: string): Promise<Comment> {
+    if (hasBlockedWords(body)) throw new Error(COMMENT_REFUSED)
     const uid = await this.userId()
     const rows = await this.check(this.client.from('comments').insert({ activity_id: activityId, user_id: uid, body }).select('id,created_at'))
     const r = (rows as { id: string; created_at: string }[])[0]!
@@ -254,5 +282,34 @@ export class CommunityApi {
     const uid = await this.userId()
     if (on) await this.check(this.client.from('challenge_entries').upsert({ challenge_id: challengeId, user_id: uid }, { onConflict: 'challenge_id,user_id', ignoreDuplicates: true }))
     else await this.check(this.client.from('challenge_entries').delete().eq('challenge_id', challengeId).eq('user_id', uid))
+  }
+
+  /**
+   * Reports a ride (activity id), comment (comment id) or rider (user id). It's
+   * held back from the reporter at once, and from everyone but its owner until
+   * the moderator decides; the database fills in whose it is and emails the
+   * moderator. Reporting the same thing again does nothing more.
+   */
+  async report(kind: ReportKind, targetId: string, reason: ReportReason, note: string | null): Promise<void> {
+    await this.check(this.client.from('reports').insert({ kind, target_id: targetId, reason, note: note?.trim() || null }))
+  }
+
+  /** Blocks a rider: the friendship ends and neither sees the other's things again. */
+  async block(other: string): Promise<void> {
+    await this.check(this.client.rpc('block_rider', { p_other: other }))
+  }
+
+  async unblock(other: string): Promise<void> {
+    await this.check(this.client.rpc('unblock_rider', { p_other: other }))
+  }
+
+  async blocks(): Promise<BlockedRider[]> {
+    const rows = (await this.check(this.client.rpc('my_blocks'))) as { user_id: string; display_name: string; photo: string | null; since: string }[]
+    return (rows ?? []).map((r) => ({ userId: r.user_id, name: cleanText(r.display_name), photo: r.photo, since: Date.parse(r.since) }))
+  }
+
+  /** Records that this rider agreed to this version of the Community terms. */
+  async agreeToTerms(version: string): Promise<void> {
+    await this.check(this.client.rpc('agree_to_community_terms', { p_version: version }))
   }
 }
