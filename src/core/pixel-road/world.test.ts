@@ -62,6 +62,16 @@ describe('the world', () => {
     }
     expect(w.segmentAt(-10).index).toBe(0)
   })
+
+  it('finds the segment in a step or two at any distance, riding on or jumping back', () => {
+    const w = createWorld(7)
+    const fresh = createWorld(7)
+    // a long ride, forward: the same answers as a world asked cold, and each lookup starts where the last one landed
+    for (let m = 0; m < 400_000; m += 50) expect(w.segmentAt(m)).toEqual(fresh.segmentAt(m))
+    // and a jump back to the start (a new ride on the same seed) still finds the right one
+    expect(w.segmentAt(10).index).toBe(0)
+    expect(w.segmentAt(250_000)).toEqual(fresh.segmentAt(250_000))
+  })
 })
 
 describe('the drawn road', () => {

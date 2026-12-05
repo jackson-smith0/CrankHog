@@ -8,6 +8,23 @@ let ctx: Launched
 test.beforeAll(async () => {
   ctx = await launchApp({ sim: true })
 })
+
+/** Shows or hides the main window (the specs' window starts hidden, and the Pixel Road rests while nobody can see it). */
+const mainWindow = (what: 'show' | 'hide') =>
+  ctx.app.evaluate(({ BrowserWindow }, what) => BrowserWindow.getAllWindows().find((w) => !w.webContents.getURL().includes('minihud'))![what](), what)
+
+/** How many times the canvas changes over a stretch, sampled every 100 ms. */
+async function changesOver(page: Page, ms: number): Promise<number> {
+  let last = await canvasHash(page)
+  let changes = 0
+  for (let t = 0; t < ms; t += 100) {
+    await page.waitForTimeout(100)
+    const h = await canvasHash(page)
+    if (h !== last) changes++
+    last = h
+  }
+  return changes
+}
 test.afterAll(async () => {
   await ctx?.close()
 })
@@ -25,6 +42,7 @@ const canvasHash = (page: Page) =>
 
 test('a free ride opens on the Pixel Road: the world scrolls, the boxes float, the coach talks in a bubble, and Reduce Motion holds it still', async () => {
   const { page } = ctx
+  await mainWindow('show')
   await openFreeRide(page)
   // Journeys off would still drop the ride somewhere for the view, and show the map: this one stays on the Pixel Road
   await page.getByTestId('where-to-select').selectOption('none')
@@ -60,12 +78,19 @@ test('a free ride opens on the Pixel Road: the world scrolls, the boxes float, t
   const a = await canvasHash(page)
   await expect.poll(() => canvasHash(page), { timeout: 5000 }).not.toBe(a)
 
-  // Reduce Motion: a still that changes at most once a second
+  // it rests while nobody can see the window, as the ride ticks on, and picks up again when they can
+  await mainWindow('hide')
+  await page.waitForTimeout(300)
+  expect(await changesOver(page, 1500)).toBe(0)
+  await mainWindow('show')
+  await expect.poll(() => changesOver(page, 500), { timeout: 5000 }).toBeGreaterThan(0)
+
+  // Reduce Motion: a still that changes at most once a second (counted over a few seconds, so a redraw landing
+  // between two samples can't make it flaky), where it changes every frame otherwise
+  expect(await changesOver(page, 2000)).toBeGreaterThan(8)
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.waitForTimeout(1200)
-  const still = await canvasHash(page)
-  await page.waitForTimeout(400)
-  expect(await canvasHash(page)).toBe(still)
+  await page.waitForTimeout(300)
+  expect(await changesOver(page, 3000)).toBeLessThanOrEqual(4)
   await page.emulateMedia({ reducedMotion: 'no-preference' })
 
   // the mute button, and folded, only the header stays

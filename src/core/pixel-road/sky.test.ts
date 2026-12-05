@@ -6,6 +6,27 @@ import { DUSK_S, nightAmount, placeForZone, sunTimes } from './daylight'
 import { BRAND, paletteFor, ROLES } from './palettes'
 import { CLEAR, FADE_S, describeWeather, effectOf, localKind, weatherNow, weatherTimeline, WEATHER_KINDS } from './weather'
 import { ZONES } from './zones'
+import { coachJersey } from './sprites'
+
+function hsl(c: number): { h: number; s: number; l: number } {
+  const [r, g, b] = [c & 255, (c >>> 8) & 255, (c >>> 16) & 255].map((v) => v / 255) as [number, number, number]
+  const max = Math.max(r, g, b)
+  const min = Math.min(r, g, b)
+  const l = (max + min) / 2
+  const s = max === min ? 0 : (max - min) / (1 - Math.abs(2 * l - 1))
+  const h = max === min ? 0 : max === r ? (60 * ((g - b) / (max - min)) + 360) % 360 : max === g ? 60 * ((b - r) / (max - min)) + 120 : 60 * ((r - g) / (max - min)) + 240
+  return { h, s, l }
+}
+/** Sir Loin's own pink: a light, fairly saturated rose (hue about 350°). No scenery colour is that. */
+function hogPink(c: number): boolean {
+  const { h, s, l } = hsl(c)
+  return s >= 0.3 && l >= 0.6 && (h >= 325 || h <= 5)
+}
+/** Anything a rider could wear that reads as pink beside him: rose, magenta or hot pink, at any lightness that shows. */
+function pinkJersey(c: number): boolean {
+  const { h, s, l } = hsl(c)
+  return s >= 0.3 && l >= 0.35 && (h >= 290 || h <= 15)
+}
 
 const steady = (b: BiomeId) => ({ a: b, b, t: 0 })
 
@@ -132,25 +153,26 @@ describe('palettes', () => {
   })
 
   it('keeps Sir Loin the only thing in his pink', () => {
-    // his pink: a light, fairly saturated rose (hue about 350°); nothing in the scenery is that
-    const pinkish = (c: number) => {
-      const [r, g, b] = [c & 255, (c >>> 8) & 255, (c >>> 16) & 255].map((v) => v / 255) as [number, number, number]
-      const max = Math.max(r, g, b)
-      const min = Math.min(r, g, b)
-      const l = (max + min) / 2
-      const s = max === min ? 0 : (max - min) / (1 - Math.abs(2 * l - 1))
-      if (max !== r || s < 0.3 || l < 0.6) return false
-      const hue = (60 * ((g - b) / (max - min)) + 360) % 360
-      return hue >= 325 || hue <= 5
-    }
-    expect(pinkish(hex(BRAND.hog))).toBe(true)
-    expect(pinkish(hex(BRAND.hogShade))).toBe(true)
+    expect(hogPink(hex(BRAND.hog))).toBe(true)
+    expect(hogPink(hex(BRAND.hogShade))).toBe(true)
     for (const b of BIOME_IDS)
       for (const nt of [0, 4])
         for (const oc of [0, 3]) {
           const p = paletteFor(b, nt, oc)
-          for (const c of [...ROLES.map((r) => p[r]), ...p.sky]) expect(pinkish(c)).toBe(false)
+          for (const c of [...ROLES.map((r) => p[r]), ...p.sky]) expect(hogPink(c)).toBe(false)
         }
+  })
+
+  it('never puts a coach in pink: every hue a coach can have makes a jersey outside his rose and magenta', () => {
+    expect(pinkJersey(hex(BRAND.hog))).toBe(true)
+    const riderHue = hsl(hex(BRAND.stayer)).h
+    for (let h = 0; h < 360; h += 0.5) {
+      const { jersey, shade } = coachJersey(h)
+      // and never the rider's own blue
+      expect(Math.abs(hsl(jersey).h - riderHue), `hue ${h}`).toBeGreaterThan(15)
+      expect(pinkJersey(jersey), `hue ${h}`).toBe(false)
+      expect(pinkJersey(shade), `hue ${h}`).toBe(false)
+    }
   })
 
   it('dresses the cast in the brand colours', () => {

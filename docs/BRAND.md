@@ -274,7 +274,8 @@ like CrankHog's instrument panel. These are its rules.
   stripes, the flat lid, a monocle glint, a tusk up in clear air that never
   touches the snout, and a Night outline.
 - **No people but the cast.** The tram is empty; the city has lit windows, not
-  passers-by. The coach wears a jersey in their own hue, never a pixelated face.
+  passers-by. The coach wears a jersey in their own hue, kept clear of his rose
+  and magenta (a test checks every coach), never a pixelated face.
 - **Nothing flashes.** No lightning, no blinking lamps or antenna lights; the
   lighthouse sweeps a slow beam. Weather fades over 20 seconds and a sunset over
   four minutes.
@@ -284,15 +285,17 @@ like CrankHog's instrument panel. These are its rules.
   touch the trainer, so the grade in the metric boxes is always the ride's real
   one. Distance boards count the ride's real distance, in the rider's units.
 - **The metrics float in boxes** in the sky, clear of the riders (a layout test
-  proves it at every size). They keep the night steps in both themes, like the
-  mini-HUD, because they sit on a full-colour scene. The watts box takes its
-  power zone's colour; the number stays in ink and the zone is named beside it.
+  proves it at every size). They are solid `panel` boxes in theme tokens, like
+  the rest of the ride screen: no glass, no drop shadow. The watts box takes its
+  power zone's colour as a solid tint and an edge; the number stays in ink and
+  the zone is named beside it.
 - **The coach talks in a speech bubble** over their sprite, drawn like a
-  16-bit game's: square, a notched two-pixel Night outline and a stepped tail,
-  in the night colours in both themes. Workout cues, notices and safety prompts
+  16-bit game's: a square `panel` box, a notched two-pixel `ink` outline and a
+  stepped tail. Workout cues, notices and safety prompts
   stay in the cue banner, and so do a caricature coach's lines, which they say
   there with their own talking head.
-- **Reduce Motion freezes it** to a still that updates once a second.
+- **Reduce Motion freezes it** to a still that updates once a second, and it
+  draws nothing at all while nobody can see the window.
 
 ## Imagery
 

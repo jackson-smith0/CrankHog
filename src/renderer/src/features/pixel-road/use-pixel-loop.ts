@@ -1,7 +1,8 @@
 // The Pixel Road's frame loop. It reads the ride from the stores (never React
 // state), hands a scene to the pure renderer in core and copies the pixels to
-// the canvas. Capped at 30 fps, paused while the window is hidden, and a still
-// frame once a second under Reduce Motion. It never touches the trainer.
+// the canvas. Capped at 30 fps, a still frame once a second under Reduce
+// Motion, and nothing at all while nobody can see the window. It never touches
+// the trainer.
 import { useEffect, type RefObject } from 'react'
 import {
   ART_H,
@@ -34,12 +35,15 @@ import {
   type WeatherTimeline,
 } from '@core/pixel-road'
 import { advanceHogRace } from '../../brand/hog/useHogRace'
+import { currentPace } from '../journeys/frame-pace'
 import { advanceRideAlong } from '../../coach/ride-along/race'
 import { liveStore } from '../../stores/live'
 import { rideStore, riderSpeedKmh } from '../../stores/ride'
 import { settingsStore } from '../../stores/settings'
 
 const FRAME_MS = 1000 / 30
+/** How often to ask the clock whether it is night: a sunset fades over DUSK_S either side, in five palette steps. */
+const NIGHT_CHECK_MS = 5_000
 const COACH_RPM = 88
 const HOG_RPM = 94
 const TAU = Math.PI * 2
@@ -64,8 +68,23 @@ const view = {
   caches: { sprites: new SpriteCache(), sky: new Map<string, Uint32Array>() },
 }
 
+/**
+ * Lets the drawn sprites and skies go: when the view closes and when a new ride starts, so the ~20 MB they can
+ * grow to doesn't stay for the app's whole life.
+ */
+export function releasePixelCaches(): void {
+  view.caches.sprites.clear()
+  view.caches.sky.clear()
+}
+
+/** How much the caches hold right now (for tests). */
+export function pixelCacheSizes(): { sprites: number; skies: number } {
+  return { sprites: view.caches.sprites.size, skies: view.caches.sky.size }
+}
+
 function forRide(rideId: string, distanceM: number): void {
   if (view.rideId === rideId && view.world) return
+  if (view.world) releasePixelCaches()
   const seed = seedFromId(rideId)
   view.rideId = rideId
   view.world = createWorld(seed)
@@ -112,7 +131,8 @@ export function usePixelLoop(
       const world = view.world!
       const dt = last === 0 ? 0 : Math.min(0.5, (now - last) / 1000)
       last = now
-      if (now - lastNightCheck > 60_000) {
+      // often enough that a sunset fades through all its steps rather than jumping
+      if (now - lastNightCheck > NIGHT_CHECK_MS) {
         night = clockNight()
         lastNightCheck = now
       }
@@ -181,7 +201,7 @@ export function usePixelLoop(
       if (onCoachHead && coach) {
         const s = layout.cssPerArt
         const m = view.cameraM + (coach.x - layout.riderX) / PX_PER_M
-        onCoachHead({ x: (coach.x + 6) * s, y: (ROAD_BASE - roadHeight(world, m) + LANE.coach - 48) * s })
+        onCoachHead({ x: layout.offsetX + (coach.x + 6) * s, y: (ROAD_BASE - roadHeight(world, m) + LANE.coach - 48) * s })
       }
 
       const here = mix.t < 0.5 ? mix.a : mix.b
@@ -195,21 +215,25 @@ export function usePixelLoop(
     let raf = 0
     let timer: ReturnType<typeof setInterval> | null = null
     let prev = 0
+    // Nothing is drawn while nobody can see the window: the Mac app keeps background throttling off so a ride ticks
+    // on, so the page never hears it is hidden and main says so instead (the same pace the 3D view rests by)
     if (reduced) {
       draw(performance.now())
-      timer = setInterval(() => draw(performance.now()), 1000)
+      timer = setInterval(() => {
+        if (currentPace() !== 'paused') draw(performance.now())
+      }, 1000)
     } else {
       const step = (now: number) => {
         raf = requestAnimationFrame(step)
-        if (document.hidden || now - prev < FRAME_MS - 1) return
+        if (currentPace() === 'paused' || now - prev < FRAME_MS - 1) return
         prev = now
         draw(now)
       }
       raf = requestAnimationFrame(step)
     }
-    // keep both races going while the window is hidden and frames are skipped
+    // and while it rests, both races go on, so the coach and Sir Loin are where they should be when it's back
     const races = setInterval(() => {
-      if (!document.hidden) return
+      if (currentPace() !== 'paused') return
       advanceRideAlong(performance.now(), ftpW)
       advanceHogRace(performance.now(), ftpW)
     }, 500)
@@ -219,4 +243,7 @@ export function usePixelLoop(
       clearInterval(races)
     }
   }, [canvas, layout, ftpW, coachHue, reduced, onPlace, onCoachHead])
+
+  // the view closing lets its drawn sprites and skies go
+  useEffect(() => releasePixelCaches, [])
 }

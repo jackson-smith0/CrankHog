@@ -112,7 +112,10 @@ function Scene({ ftpW, coachHue, personaId, coachOn, muted }: { ftpW: number; co
             ref={canvas}
             width={layout.artW}
             height={ART_H}
-            className="block size-full [image-rendering:pixelated]"
+            // every art pixel the same whole number of device pixels: the canvas overhangs the panel by under one
+            // art pixel, centred, rather than stretching to fit
+            className="absolute top-0 block h-full max-w-none [image-rendering:pixelated]"
+            style={{ width: layout.canvasCssW, left: layout.offsetX }}
             role="img"
             aria-label="You, your coach and Sir Loin riding through a pixel-art world"
             data-testid="pixel-road"

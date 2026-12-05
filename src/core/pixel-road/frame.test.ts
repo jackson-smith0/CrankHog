@@ -88,20 +88,33 @@ describe('the cast', () => {
     expect(c.size).toBe(4)
     const a = c.get({ kind: 'rider', frame: 5, spoke: 0, tilt: 0, standing: false })
     expect(c.get({ kind: 'rider', frame: 5, spoke: 0, tilt: 0, standing: false })).toBe(a)
+    c.clear()
+    expect(c.size).toBe(0)
   })
 })
 
 describe('the layout', () => {
-  it('scales by whole device pixels, within the art bounds', () => {
-    for (const dpr of [1, 2, 3]) {
-      for (let cssW = 320; cssW <= 1600; cssW += 40) {
+  it('scales by exactly a whole number of device pixels, the canvas overhanging the panel by under one art pixel', () => {
+    for (const dpr of [1, 1.5, 2, 3]) {
+      for (let cssW = 300; cssW <= 1600; cssW++) {
         const l = pixelLayout(cssW, dpr)
         expect(l.artW).toBeGreaterThanOrEqual(288)
         expect(l.artW).toBeLessThanOrEqual(960)
         expect(l.cssH).toBeCloseTo(ART_H * l.cssPerArt)
         expect(l.cssPerArt).toBeGreaterThan(0.8)
+        // (a panel so narrow the art can't shrink further stretches instead)
+        if (l.artW === 288) continue
+        const devicePx = l.cssPerArt * dpr
+        expect(Math.abs(devicePx - Math.round(devicePx)), `${cssW} css px at ${dpr}x`).toBeLessThan(1e-9)
+        expect(l.canvasCssW).toBeGreaterThanOrEqual(cssW - 1e-9)
+        expect(l.canvasCssW - cssW).toBeLessThan(l.cssPerArt)
+        expect(l.offsetX).toBeCloseTo((cssW - l.canvasCssW) / 2)
       }
     }
+    // a very wide panel takes bigger pixels rather than stretching
+    const huge = pixelLayout(4000, 1)
+    expect(huge.artW).toBeLessThanOrEqual(960)
+    expect(Number.isInteger(huge.cssPerArt)).toBe(true)
   })
 
   it('never lets a rider touch the metric boxes, at any size, pose, hill or gap', () => {

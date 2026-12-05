@@ -103,12 +103,26 @@ const BASE = {
   hub: hex('#c8cfdb'),
 }
 
+/**
+ * The coach's jersey from their hue. Hues are squeezed into 20°..290° first, so no coach ever rides in a pink,
+ * magenta or rose (Sir Loin is the only pink thing on the road, BRAND.md), and they skip 200°..240°, the rider's
+ * own Stayer Blue, so the coach never looks like you.
+ */
+export const JERSEY_HUES = { from: 20, to: 290, skip: [200, 240] } as const
+export function coachJersey(hue: number): { jersey: Pixel; shade: Pixel } {
+  const [s0, s1] = JERSEY_HUES.skip
+  const span = JERSEY_HUES.to - JERSEY_HUES.from - (s1 - s0)
+  let h = JERSEY_HUES.from + (mod(hue, 360) / 360) * span
+  if (h >= s0) h += s1 - s0
+  return { jersey: hsl(h, 0.72, 0.5), shade: hsl(h, 0.72, 0.36) }
+}
+
 function kit(k: SpriteKey): Kit {
   if (k.kind === 'rider')
     return { ...BASE, jersey: hex(BRAND.stayer), jerseyShade: hex('#153f99'), skin: hex('#efb98f'), skinFar: hex('#c9906a'), shoe: hex('#1a2034'), frame: hex('#dfe5ee'), frameFar: hex('#9aa6b8'), helmet: hex('#f2f6fb'), stripe: hex(BRAND.azure), head: 'human' }
   if (k.kind === 'coach') {
-    const h = k.jerseyHue ?? 40
-    return { ...BASE, jersey: hsl(h, 0.72, 0.56), jerseyShade: hsl(h, 0.72, 0.4), skin: hex('#a8754f'), skinFar: hex('#865a3a'), shoe: hex('#f2f6fb'), frame: hex('#2a2f3c'), frameFar: hex('#1b1f29'), helmet: hex('#1a2034'), stripe: hsl(h, 0.72, 0.56), head: 'human' }
+    const { jersey, shade } = coachJersey(k.jerseyHue ?? 40)
+    return { ...BASE, jersey, jerseyShade: shade, skin: hex('#a8754f'), skinFar: hex('#865a3a'), shoe: hex('#f2f6fb'), frame: hex('#2a2f3c'), frameFar: hex('#1b1f29'), helmet: hex('#1a2034'), stripe: jersey, head: 'human' }
   }
   return { ...BASE, jersey: hex(BRAND.hog), jerseyShade: hex(BRAND.hogShade), skin: hex(BRAND.hog), skinFar: hex(BRAND.hogShade), shoe: hex('#4a2e36'), frame: hex(BRAND.board), frameFar: hex('#a9b4c4'), helmet: hex(BRAND.azure), stripe: hex(BRAND.sprinter), head: 'hog' }
 }
@@ -357,12 +371,16 @@ export function rasterSprite(key: SpriteKey): Sprite {
   return { w: W, h: H, ox: OX, oy: OY, px, part, box: { x0: x0 - OX, y0: y0 - OY, x1: x1 - OX, y1: y1 - OY } }
 }
 
-/** Sprites by pose, oldest dropped first once it holds `max`. */
+/** Sprites by pose, oldest dropped first once it holds `max`. A ride uses a few dozen. */
 export class SpriteCache {
   private readonly map = new Map<string, Sprite>()
-  constructor(private readonly max = 512) {}
+  constructor(private readonly max = 256) {}
   get size(): number {
     return this.map.size
+  }
+  /** Lets every sprite go, for when the view closes or the ride ends. */
+  clear(): void {
+    this.map.clear()
   }
   get(k: SpriteKey): Sprite {
     const key = `${k.kind}|${k.frame}|${k.spoke}|${k.tilt}|${k.standing ? 1 : 0}|${k.kind === 'coach' ? Math.round(k.jerseyHue ?? 40) : ''}`

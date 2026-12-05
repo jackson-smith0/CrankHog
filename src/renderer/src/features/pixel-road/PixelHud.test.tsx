@@ -24,7 +24,7 @@ describe('the Pixel Road boxes', () => {
     const box = screen.getByTestId('pixel-hud-power3s')
     expect(box.dataset.zone).toBe('Z4')
     expect(box.textContent).toContain('Z4')
-    expect(box.getAttribute('style')).toContain('--color-hud-z4')
+    expect(box.getAttribute('style')).toContain('--color-z4')
     act(() => liveStore.setState({ ...liveStore.getState(), power3s: null }))
     expect(screen.getByTestId('pixel-hud-power3s').dataset.zone).toBeUndefined()
   })

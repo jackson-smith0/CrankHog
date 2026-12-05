@@ -40,10 +40,15 @@ export interface Rect {
 
 export interface PixelLayout {
   artW: number
+  /** The panel's width, CSS px. */
   cssW: number
   cssH: number
-  /** CSS pixels per art pixel. */
+  /** CSS pixels per art pixel: a whole number of device pixels, except on panels past the art's width limits. */
   cssPerArt: number
+  /** The canvas's width, CSS px: the panel's, or up to one art pixel wider and centred, so every art pixel is the same size. */
+  canvasCssW: number
+  /** Where the canvas's left edge sits in the panel, CSS px (zero or a little negative). */
+  offsetX: number
   /** The band the metric boxes float in, art px. */
   hud: Rect
   hudCss: { inset: number; boxH: number; gap: number }
@@ -56,16 +61,24 @@ export function pixelLayout(cssW: number, dpr: number): PixelLayout {
   const w = Math.max(1, cssW)
   const d = dpr > 0 ? dpr : 1
   const targetH = clamp(w * 0.4, 200, 340)
-  // a whole number of device pixels per art pixel, and never much under one CSS pixel
-  const k = Math.max(Math.ceil(d * 0.95), Math.round((d * targetH) / ART_H), 1)
-  const artW = clamp(Math.ceil(w / (k / d)), ART_W_MIN, ART_W_MAX)
-  const cssPerArt = w / artW
+  // a whole number of device pixels per art pixel, never much under one CSS pixel, and big enough that the art
+  // never needs to be wider than its widest
+  const k = Math.max(Math.ceil(d * 0.95), Math.round((d * targetH) / ART_H), Math.ceil((d * w) / ART_W_MAX), 1)
+  const exact = k / d
+  const fit = Math.ceil(w / exact)
+  const artW = clamp(fit, ART_W_MIN, ART_W_MAX)
+  // at the exact scale the canvas overhangs the panel by under one art pixel, split between the two sides; only a
+  // panel too narrow for the narrowest art stretches instead
+  const cssPerArt = artW === fit ? exact : w / artW
+  const canvasCssW = artW * cssPerArt
   const hudCss = w < HUD_CSS.narrowBelowCssW ? HUD_CSS.narrow : HUD_CSS.wide
   return {
     artW,
     cssW: w,
     cssH: ART_H * cssPerArt,
     cssPerArt,
+    canvasCssW,
+    offsetX: (w - canvasCssW) / 2,
     hud: { x: 0, y: 0, w: artW, h: (hudCss.inset + hudCss.boxH) / cssPerArt },
     hudCss,
     riderX: Math.round(clamp(artW * 0.32, 96, 260)),

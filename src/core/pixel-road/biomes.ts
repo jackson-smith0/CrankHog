@@ -89,15 +89,17 @@ export function createWorld(seed: number): World {
     }
     return segs[index]!
   }
+  // where the last lookup landed: a rider only moves forward, so the next answer is this segment or the next one
+  let last = 0
   return {
     seed,
     segment,
     segmentAt(m: number) {
       const d = Math.max(0, m)
-      // segments are 3 to 6 km, so this guess is at or before the answer
-      let i = Math.max(0, Math.floor(d / (SEGMENT_MIN_M + SEGMENT_SPAN_M)))
-      while (segment(i).startM > d) i--
+      let i = last
+      while (i > 0 && segment(i).startM > d) i--
       while (segment(i).startM + segment(i).lengthM <= d) i++
+      last = i
       return segment(i)
     },
   }
