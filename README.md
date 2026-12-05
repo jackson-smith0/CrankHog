@@ -79,7 +79,7 @@ It's a data-obsessed indoor cycling trainer for macOS, and [for your phone or an
 
 **Real roads, real gradients.** Import a GPX and the trainer climbs when the road does. Race a ghost of your last attempt if you're feeling brave.
 
-<p align="center"><img src="docs/screenshots/route.png" alt="A route ride on a 6 % climb: speed, grade and power, the Pixel Road with Sir Loin up the road, and the next mile of elevation" width="900"></p>
+<p align="center"><img src="docs/screenshots/route.png" alt="A route ride on a 6 % climb: the Pixel Road climbing with it, Sir Loin wheel to wheel, speed, grade and power, and the next mile of elevation" width="900"></p>
 
 **Go somewhere.** Turn on Journeys and every free ride or workout happens somewhere real. Get dropped at the Eiffel Tower, Shibuya Crossing or the foot of the Stelvio. Or take on a trip that lasts weeks: Land's End to John o' Groats, the Danube, the Pacific Coast, Route 66, coast to coast across America, or Tokyo to Hiroshima. Each ride carries on where the last one stopped. Your watts move a dot along the real road at the speed you'd actually go there, hills included, and the ride lands on Strava with a map. You get towns, state lines and summits along the way, and the coaches have opinions about all of them. The trainer is never touched: it's still your workout, just somewhere better than the garage.
 
@@ -189,8 +189,8 @@ It's a data-obsessed indoor cycling trainer for macOS, and [for your phone or an
   - parodies of famous voices: **Bibi**, **The Donald**, **Hillary**, **Barack**, **Charlie Kirk**, **Elizabeth Holmes**, **Iron Mike**, **Eric Andre** and **DJ Khaled**.
   - The iPhone app leaves out the parodies of real people, Shrek and Slender Man.
 - **Your own coach.** Give them a name, a photo, a description of who they are and, if you like, lines of your own for the moments you pick. With an AI provider on, the AI writes their ride lines from the description and plays them in the coach chat. A master prompt of up to 8,000 characters tells them what to always keep in mind in chats, debriefs and the fitness overview: your race, your injuries, your week, how you like to be coached. **Notes for every coach** in Settings does the same whoever you pick. The same one rule applies.
-- **The Pixel Road.** The ride screen's 2D view is a 16-bit side-scroller: you, your coach and Sir Loin on an endless road through meadow, mountains, canyon, coast and city, under random weather, by day or night as your own clock says. Your coach rides beside you, at your average power, or at your target, where easing off lets them ride away and pushing drops them. Their lines pop up in a speech bubble, and your numbers float in boxes over the sky, the watts box in your power zone's colour. The hills are drawn for looks and never change the trainer. Fold it to a strip, or turn it off.
-- **Caricatures for Bibi and The Donald.** A photo bobblehead on a little bike rides along and talks.
+- **The Pixel Road.** The ride screen's 2D view is a 16-bit side-scroller: you, your coach and Sir Loin on an endless road through meadow, mountains, canyon, coast and city, under random weather, by day or night as your own clock says. Your coach rides beside you, at your average power, or at your target, where easing off lets them ride away and pushing drops them. Their lines pop up in a speech bubble, and your numbers float in boxes over the sky, the watts box in your power zone's colour. On a route, a journey or a ride in SIM mode the road follows the real grade, never climbing where the grade box says you're going down; on any other ride the hills are drawn for looks and never change the trainer. If macOS is set to reduce motion, the scene holds still. Fold it to a strip, or turn it off.
+- **Caricatures for Bibi and The Donald.** A photo bobblehead on a little bike rides into the banner over the ride screen and says the lines there.
   - Bibi switches between three public photos, The Donald between four. The Donald's long red tie streams in the wind.
   - The head wiggles and the jaw flaps in time with the voice.
   - It stands still if macOS is set to reduce motion.
@@ -325,7 +325,7 @@ Apple doesn't let any iPhone browser use Bluetooth devices, so the iPhone app ca
 
 CrankHog only uploads. It never reads your Strava data. Without a subscription, use **Strava upload** on any ride: it opens Strava's upload page and shows you the FIT file to drag in.
 
-**Ride moments.** Every ride also saves two pictures next to its FIT file: your hardest 30 seconds, and a coach line picked at random, speech bubble included. They show the Pixel Road, the big numbers and the workout chart, like the shots Zwift adds to your post. Strava only lets partner apps attach photos, so CrankHog can't add them itself. The saved-ride card has **Copy** and **Open on Strava**, so adding one takes a paste. Turn them off in **Settings → Integrations**.
+**Ride moments.** Every ride also saves two pictures next to its FIT file: your hardest 30 seconds, and a coach line picked at random, speech bubble included (or, for a coach with a photo head, the banner with their talking head). They show the Pixel Road, the big numbers and the workout chart, like the shots Zwift adds to your post. Strava only lets partner apps attach photos, so CrankHog can't add them itself. The saved-ride card has **Copy** and **Open on Strava**, so adding one takes a paste. Turn them off in **Settings → Integrations**.
 
 **intervals.icu.** Paste your API key and athlete ID (from intervals.icu → Settings → Developer) in **Settings → Integrations**.
 - **Auto-upload.** On once the key is saved, so every real ride goes to intervals.icu when you finish it; switch it off there to upload by hand.

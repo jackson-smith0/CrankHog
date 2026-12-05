@@ -281,9 +281,14 @@ like CrankHog's instrument panel. These are its rules.
   four minutes.
 - **Day or night is the rider's own.** After sunset where they are (the main city
   of their time zone), every biome is under the moon.
-- **The hills are drawn, not ridden.** They tilt and stand the riders, and never
-  touch the trainer, so the grade in the metric boxes is always the ride's real
-  one. Distance boards count the ride's real distance, in the rider's units.
+- **Scenery that lies about the ride would be worse than no scenery.** On a
+  ride with a real grade (a route, a journey on real terrain, SIM mode) the
+  road is the ride's own: it follows the grade, squeezed to fit the scene,
+  and never draws a climb where the grade box says descent, or a descent on a
+  climb (`relief.ts`; a test checks a whole rolling profile). Only a ride with
+  no grade at all gets the made-up hills, which tilt and stand the riders and
+  never touch the trainer. Distance boards count the ride's real distance, in
+  the rider's units.
 - **The metrics float in boxes** in the sky, clear of the riders (a layout test
   proves it at every size). They are solid `panel` boxes in theme tokens, like
   the rest of the ride screen: no glass, no drop shadow. The watts box takes its
@@ -294,8 +299,12 @@ like CrankHog's instrument panel. These are its rules.
   stepped tail. Workout cues, notices and safety prompts
   stay in the cue banner, and so do a caricature coach's lines, which they say
   there with their own talking head.
-- **Reduce Motion freezes it** to a still that updates once a second, and it
-  draws nothing at all while nobody can see the window.
+- **Reduce Motion holds the scene still.** The camera stops where it is: the
+  road, scenery and clouds don't scroll, the distance boards go (a board
+  standing still would soon say the wrong distance), and a real grade's road
+  lies flat rather than move. The riders, the numbers, the sky, daylight and
+  weather still update, once a second. It draws nothing at all while nobody can
+  see the window.
 
 ## Imagery
 

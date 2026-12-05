@@ -2,9 +2,10 @@ import { forwardRef } from 'react'
 import { useBubble } from '../../coach/ride-along/use-bubble'
 
 // The coach's speech bubble on the Pixel Road, drawn like a 16-bit game's: a
-// square panel box with a notched two-pixel ink outline and a stepped tail. The
-// frame loop moves it over the coach's head every frame (use-pixel-loop), so
-// React only renders it when the line changes. Theme tokens throughout.
+// square panel box with a notched two-pixel ink outline and a stepped tail. It
+// is put over the coach's head as it appears, and the frame loop moves it there
+// every frame (use-bubble-place), so React only renders it when the line
+// changes. Theme tokens throughout.
 
 const EDGE = 'var(--color-ink)'
 const FILL = 'var(--color-panel)'
@@ -21,9 +22,10 @@ export const PixelBubble = forwardRef<HTMLDivElement, { personaId: string; coach
       role="status"
       aria-live="polite"
       className={`pointer-events-none absolute left-0 top-0 max-w-[16rem] px-2.5 py-1.5 font-display text-sm font-semibold leading-snug text-ink ${muted ? 'opacity-60' : ''}`}
-      // parked off the panel until the loop places it over the coach's head
+      // parked off the panel until it is placed over the coach's head (as it mounts, once a frame has been drawn)
       style={{ background: FILL, boxShadow: OUTLINE, transform: 'translate(-9999px, 0)' }}
       data-testid="pixel-bubble"
+      data-line={line.id}
       data-speaking={line.speaking || undefined}
     >
       {line.text}

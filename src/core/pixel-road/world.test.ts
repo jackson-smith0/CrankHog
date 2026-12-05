@@ -125,5 +125,7 @@ describe('the camera', () => {
     expect(followCamera(100, 97, 0, 0.1)).toBe(100)
     // a new ride starts over
     expect(followCamera(5000, 0, 0, 0.1)).toBe(0)
+    // and a camera held still under Reduce Motion, or out of sight, goes straight to the ride rather than racing there
+    expect(followCamera(1000, 3000, 8, 1 / 30)).toBe(3000)
   })
 })

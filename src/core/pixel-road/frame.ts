@@ -9,7 +9,7 @@ import { BAND, HORIZON, LANE, MID_BASE, OBJ_BASE, ROAD_BASE } from './layout'
 import { bayer, clamp, fbm, hash, lerp, mod, smooth, vnoise } from './noise'
 import { BRAND, paletteFor, type Palette } from './palettes'
 import type { Raster } from './raster'
-import { cityBridgeAt, PX_PER_M, roadHeight, roadSlope } from './road'
+import { hillsRoad, PX_PER_M, shapeSlope, type RoadShape } from './road'
 import { pedalFrame, spokeFrame, tiltStep, type CastKind, type SpriteCache } from './sprites'
 import type { WeatherNow } from './weather'
 
@@ -42,6 +42,8 @@ export interface SceneInput {
   cast: readonly CastInput[]
   /** A board at every whole unit of real distance, or none. */
   boards: { unitM: number; label: 'km' | 'mi' } | null
+  /** The road's shape: the seed's hills when left out, the real road's on a ride with a real grade. */
+  road?: RoadShape
 }
 
 export interface FrameCaches {
@@ -232,6 +234,7 @@ function skyRows(c: FrameCaches, key: string, w: number, p: Palette): Uint32Arra
 
 export function renderFrame(r: Raster, s: SceneInput, c: FrameCaches): void {
   const { world, artW: AW, animS: t, weather: wv } = s
+  const road = s.road ?? hillsRoad(world)
   const AH = r.h
   const seed = world.seed % 100000
   const nt = Math.round(clamp(s.night, 0, 1) * 4)
@@ -530,14 +533,14 @@ export function renderFrame(r: Raster, s: SceneInput, c: FrameCaches): void {
       const mx = biomeAt(world, m)
       const b = pick(mx, L, L >> 3)
       const p = P(b)
-      const top = Math.round(ROAD_BASE - roadHeight(world, m))
+      const top = Math.round(ROAD_BASE - road.height(m))
       r.rect(x, top, 1, 1, p.curb)
       r.rect(x, top + 1, 1, BAND - 1, p.road)
       r.rect(x, top + BAND - 1, 1, 1, p.roadShade)
       if (mod(L, 26) < 13) r.rect(x, top + 6, 1, 1, p.roadLine)
       const gt = top + BAND
       if (b === 'city') {
-        if (cityBridgeAt(world, m) > 0.5) {
+        if (road.bridge(m) > 0.5) {
           r.rect(x, gt, 1, AH - gt, p.water)
           r.rect(x, gt, 1, 3, p.dark)
           if (mod(L + Math.floor(t * 3), 11) === 0) r.set(x, gt + 6 + Math.floor(hash(L, 86) * (AH - gt - 8)), p.waterHi)
@@ -559,8 +562,8 @@ export function renderFrame(r: Raster, s: SceneInput, c: FrameCaches): void {
     for (let x = -1; x <= AW; x++) {
       const L = base + x
       const m = L / PX_PER_M
-      if (cityBridgeAt(world, m) < 0.98) continue
-      const top = ROAD_BASE - roadHeight(world, m)
+      if (road.bridge(m) < 0.98) continue
+      const top = ROAD_BASE - road.height(m)
       const H = 30
       const k = mod(L, 24)
       r.rect(x, top - H, 1, 2, pc.accentShade)
@@ -579,10 +582,10 @@ export function renderFrame(r: Raster, s: SceneInput, c: FrameCaches): void {
       const b = hash(i, 15) < mx.t ? mx.b : mx.a
       const p = P(b)
       const x = wx - camPx
-      const y = Math.round(ROAD_BASE - roadHeight(world, m))
+      const y = Math.round(ROAD_BASE - road.height(m))
       const q = hash(i, 16)
       const fence = hash(Math.floor(i / 5), 17) > 0.45
-      const y2 = () => ROAD_BASE - roadHeight(world, (wx + sp) / PX_PER_M)
+      const y2 = () => ROAD_BASE - road.height((wx + sp) / PX_PER_M)
       if (b === 'meadow') {
         if (fence) {
           r.rect(x, y - 7, 2, 7, p.accent2)
@@ -640,7 +643,7 @@ export function renderFrame(r: Raster, s: SceneInput, c: FrameCaches): void {
       for (let n = Math.max(1, Math.ceil(mAt(-30) / u)); n * u <= mAt(AW + 30); n++) {
         const m = n * u
         const x = s.riderX + (m - s.cameraM) * PX_PER_M
-        distanceBoard(r, x, Math.round(ROAD_BASE - roadHeight(world, m)), `${n} ${s.boards.label}`, P(biomeAt(world, m).a))
+        distanceBoard(r, x, Math.round(ROAD_BASE - road.height(m)), `${n} ${s.boards.label}`, P(biomeAt(world, m).a))
       }
     }
   }
@@ -651,7 +654,7 @@ export function renderFrame(r: Raster, s: SceneInput, c: FrameCaches): void {
     const p = P('canyon')
     const ph = mod(t, 9) / 9
     const x = lerp(AW + 20, -20, ph)
-    const y = ROAD_BASE - roadHeight(world, mAt(x)) + 8 - Math.abs(Math.sin(ph * 24)) * 6
+    const y = ROAD_BASE - road.height(mAt(x)) + 8 - Math.abs(Math.sin(ph * 24)) * 6
     for (let j = 0; j < 10; j++) r.set(x + Math.cos(ph * 40 + j) * 4, y - 4 + Math.sin(ph * 40 + j * 1.7) * 4, p.accent)
   }
 
@@ -662,13 +665,13 @@ export function renderFrame(r: Raster, s: SceneInput, c: FrameCaches): void {
       kind: k.kind,
       frame: pedalFrame(k.crankRad),
       spoke: spokeFrame(k.wheelM),
-      tilt: tiltStep(roadSlope(world, m)),
+      tilt: tiltStep(shapeSlope(road, m)),
       standing: k.standing,
       jerseyHue: k.jerseyHue,
     })
     const bob = k.bob ?? 0
     const X = Math.round(k.x)
-    const Y = Math.round(ROAD_BASE - roadHeight(world, m) + LANE[k.kind])
+    const Y = Math.round(ROAD_BASE - road.height(m) + LANE[k.kind])
     r.rect(X - 12, Y, 24, 1, P(biomeAt(world, m).a).roadShade)
     const lights = s.night > 0.3 && k.kind !== 'hog'
     if (lights) for (let q = 0; q < 46; q++) r.blendRect(X + 13 + q, Y - 18 + q * 0.37 - q * 0.11, 1, q * 0.22 + 1, LAMP, Math.round(0.2 * s.night * 8) / 8)
@@ -706,7 +709,7 @@ export function renderFrame(r: Raster, s: SceneInput, c: FrameCaches): void {
     }
   }
 
-  drawWeather(r, s, mAt)
+  drawWeather(r, s, road, mAt)
 }
 
 /** A see-through layer of fog or haze, in eighths, the way 16-bit colour maths blended. */
@@ -715,7 +718,7 @@ function fog(r: Raster, col: Pixel, amount: number, y0: number, y1: number): voi
   if (a > 0) r.blendRect(0, y0, r.w, y1 - y0, col, a)
 }
 
-function drawWeather(r: Raster, s: SceneInput, mAt: (x: number) => number): void {
+function drawWeather(r: Raster, s: SceneInput, road: RoadShape, mAt: (x: number) => number): void {
   const { animS: t, weather: wv } = s
   const AW = r.w
   const AH = r.h
@@ -736,7 +739,7 @@ function drawWeather(r: Raster, s: SceneInput, mAt: (x: number) => number): void
     }
     for (let i = 0; i < Math.round(16 * wv.rain); i++) {
       const x = hash(i * 7 + Math.floor(t * 6), 404) * AW
-      const y = ROAD_BASE - roadHeight(s.world, mAt(x)) + 2 + Math.floor(hash(i, 405) * 8)
+      const y = ROAD_BASE - road.height(mAt(x)) + 2 + Math.floor(hash(i, 405) * 8)
       r.set(x, y, c)
       r.set(x + 1, y - 1, c)
       r.set(x - 1, y - 1, c)

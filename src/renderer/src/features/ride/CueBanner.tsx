@@ -80,6 +80,9 @@ function ToonBanner({ line, leaving }: { line: TalkLine; leaving: boolean }) {
       role="status"
       aria-live="polite"
       data-testid="cue"
+      // the line's ride moment takes this banner, talking head and all (moments/compose.ts)
+      data-snap-toon={leaving ? undefined : true}
+      data-line={line.id}
     >
       <CoachToon
         heads={toon.heads}

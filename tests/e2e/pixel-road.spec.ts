@@ -29,18 +29,34 @@ test.afterAll(async () => {
   await ctx?.close()
 })
 
-/** A cheap fingerprint of what the canvas shows right now. */
-const canvasHash = (page: Page) =>
-  page.evaluate(() => {
+/** A cheap fingerprint of what the canvas shows right now: all of it, or its top `rows` (the sky and the far hills). */
+const canvasHash = (page: Page, rows?: number) =>
+  page.evaluate((rows) => {
     const c = document.querySelector<HTMLCanvasElement>('[data-testid="pixel-road"]')
-    const d = c?.getContext('2d')?.getImageData(0, 0, c.width, c.height).data
+    const d = c?.getContext('2d')?.getImageData(0, 0, c.width, rows ?? c.height).data
     if (!d) return 0
     let h = 0
     for (let i = 0; i < d.length; i += 97) h = (h * 31 + (d[i] ?? 0)) | 0
     return h
-  })
+  }, rows)
 
-test('a free ride opens on the Pixel Road: the world scrolls, the boxes float, the coach talks in a bubble, and Reduce Motion holds it still', async () => {
+/** The art's top rows: sky, clouds and the far range, above where any rider can be drawn. */
+const SKY_ROWS = 90
+
+/** How many times the sky band changes over a stretch, sampled every 100 ms. */
+async function skyChangesOver(page: Page, ms: number): Promise<number> {
+  let last = await canvasHash(page, SKY_ROWS)
+  let changes = 0
+  for (let t = 0; t < ms; t += 100) {
+    await page.waitForTimeout(100)
+    const h = await canvasHash(page, SKY_ROWS)
+    if (h !== last) changes++
+    last = h
+  }
+  return changes
+}
+
+test('a free ride opens on the Pixel Road: the world scrolls, the boxes float, the coach talks in a bubble, and Reduce Motion holds the scene still', async () => {
   const { page } = ctx
   await mainWindow('show')
   await openFreeRide(page)
@@ -85,12 +101,14 @@ test('a free ride opens on the Pixel Road: the world scrolls, the boxes float, t
   await mainWindow('show')
   await expect.poll(() => changesOver(page, 500), { timeout: 5000 }).toBeGreaterThan(0)
 
-  // Reduce Motion: a still that changes at most once a second (counted over a few seconds, so a redraw landing
-  // between two samples can't make it flaky), where it changes every frame otherwise
+  // Reduce Motion: a frame at most once a second (counted over a few seconds, so a redraw landing between two
+  // samples can't make it flaky), where it changes every frame otherwise; and the scene holds still: the clouds and
+  // the far hills stay put while the ride rolls on (one change allowed, for a step in the weather or a sunset)
   expect(await changesOver(page, 2000)).toBeGreaterThan(8)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.waitForTimeout(300)
   expect(await changesOver(page, 3000)).toBeLessThanOrEqual(4)
+  expect(await skyChangesOver(page, 3000)).toBeLessThanOrEqual(1)
   await page.emulateMedia({ reducedMotion: 'no-preference' })
 
   // the mute button, and folded, only the header stays

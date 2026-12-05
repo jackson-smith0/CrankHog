@@ -84,6 +84,8 @@ test('ride: Bibi says his lines with his talking head over the Pixel Road, and s
       return [svg?.querySelector('[data-part="root"]')?.getAttribute('transform'), svg?.querySelector('[data-part="jaw"]')?.getAttribute('transform')]
     })
   const first = await pose()
+  // standing still at rest: the banner's caricature takes the still pose under Reduce Motion
+  expect(first).toEqual(['translate(0.00 0.00)', 'translate(0 0.00)'])
   await page.waitForTimeout(400)
   expect(await pose()).toEqual(first)
 
@@ -104,7 +106,6 @@ test('ride: Bibi says his lines with his talking head over the Pixel Road, and s
   await page.getByRole('button', { name: 'Discard' }).click()
   await page.emulateMedia({ reducedMotion: 'no-preference' })
 })
-
 
 test('Settings: The Donald has his own caricature, four photos and a long red tie', async () => {
   const { page } = ctx

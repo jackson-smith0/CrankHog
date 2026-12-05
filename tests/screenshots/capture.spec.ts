@@ -495,8 +495,12 @@ test('ride picker and ride for time', async () => {
   await shot(page, 'ride-for-time')
 })
 
+/** No map under the ride, as the first picture leaves it: so a picture can also be taken on its own (`--grep`). */
+const noJourney = (page: Page) => page.evaluate(() => window.crankhog.invoke('settings.patch', { journeys: { mode: 'none' } }))
+
 test('a workout mid-ride, and the Pixel Road', async () => {
   const { page } = ctx
+  await noJourney(page)
   await nav(page, 'Workouts')
   await page.getByPlaceholder('Search workouts').fill('Race Openers')
   await page.getByTestId('workout-card').filter({ hasText: 'Race Openers' }).first().click()
@@ -507,9 +511,6 @@ test('a workout mid-ride, and the Pixel Road', async () => {
   // bubble, so take it while the opening line is still up. (The 3D road is the
   // second profile's, below: at 30x its map never loads.)
   const road = page.getByTestId('pixel-road-panel')
-  // (run on its own, a journey may be under the ride: pick the Pixel Road's tab)
-  const tab = page.getByRole('radiogroup', { name: 'Ride view' }).getByRole('radio', { name: 'Pixel road' })
-  if (await tab.count()) await tab.click()
   await expect(road).toBeVisible()
   await expect(page.getByTestId('pixel-bubble')).not.toHaveText(/^\s*$/, { timeout: 20_000 })
   await clearToasts(page)
@@ -565,6 +566,7 @@ test('a run in the run and swim builder', async () => {
 
 test('a route ride', async () => {
   const { page } = ctx
+  await noJourney(page)
   await nav(page, 'Routes')
   await page.getByTestId('route-card').filter({ hasText: 'CrankHog Six Percent' }).click()
   await page.getByTestId('ride-route-reactive').click()

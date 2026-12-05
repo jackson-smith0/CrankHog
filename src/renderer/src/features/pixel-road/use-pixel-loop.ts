@@ -1,8 +1,8 @@
 // The Pixel Road's frame loop. It reads the ride from the stores (never React
 // state), hands a scene to the pure renderer in core and copies the pixels to
-// the canvas. Capped at 30 fps, a still frame once a second under Reduce
-// Motion, and nothing at all while nobody can see the window. It never touches
-// the trainer.
+// the canvas. Capped at 30 fps; under Reduce Motion the camera holds still and
+// a frame comes once a second, for the riders, numbers, sky and weather; and
+// nothing at all while nobody can see the window. It never touches the trainer.
 import { useEffect, type RefObject } from 'react'
 import {
   ART_H,
@@ -11,22 +11,23 @@ import {
   castScreenX,
   createWorld,
   describeWeather,
+  FLAT_ROAD,
   followCamera,
+  hillsRoad,
   HOG_IN_SHOT_M,
   nightAmount,
   placeForZone,
   Raster,
+  reliefRoad,
   renderFrame,
   seedFromId,
   SpriteCache,
   standingNext,
-  visualGradePct,
   weatherNow,
   weatherTimeline,
   PX_PER_M,
   LANE,
   ROAD_BASE,
-  roadHeight,
   type CastInput,
   type CastKind,
   type PixelLayout,
@@ -40,6 +41,7 @@ import { advanceRideAlong } from '../../coach/ride-along/race'
 import { liveStore } from '../../stores/live'
 import { rideStore, riderSpeedKmh } from '../../stores/ride'
 import { settingsStore } from '../../stores/settings'
+import { rideRise } from './ride-relief'
 
 const FRAME_MS = 1000 / 30
 /** How often to ask the clock whether it is night: a sunset fades over DUSK_S either side, in five palette steps. */
@@ -150,7 +152,13 @@ export function usePixelLoop(
           view.crank.coach += (COACH_RPM / 60) * TAU * dt
           view.crank.hog += (HOG_RPM / 60) * TAU * dt
         }
-      } else if (target !== null) view.cameraM = Math.max(view.cameraM, target)
+      }
+      // under Reduce Motion the camera stays put, so nothing scrolls: the riders, numbers, sky and weather still update
+
+      // a ride with a real grade draws its own road, never one that climbs where the grade box says it falls; held
+      // flat under Reduce Motion, where following it would mean moving it. A ride with no grade gets the seed's hills
+      const rise = rideRise(view.cameraM)
+      const road = rise ? (reduced ? FLAT_ROAD : reliefRoad(rise, view.cameraM)) : hillsRoad(world)
 
       const coachGap = advanceRideAlong(now, ftpW).gapM
       const hogGap = advanceHogRace(now, ftpW).gapM
@@ -161,7 +169,7 @@ export function usePixelLoop(
       const add = (kind: CastKind, gapM: number) => {
         const x = castScreenX(layout, kind, gapM)
         const m = view.cameraM + (x - layout.riderX) / PX_PER_M
-        view.standing[kind] = standingNext(view.standing[kind], visualGradePct(world, m))
+        view.standing[kind] = standingNext(view.standing[kind], road.poseGradePct(m))
         const crank = view.crank[kind]
         cast.push({
           kind,
@@ -190,7 +198,9 @@ export function usePixelLoop(
           weather,
           night,
           cast,
-          boards: imperial ? { unitM: 1609.344, label: 'mi' } : { unitM: 1000, label: 'km' },
+          // a board stuck on a still screen would soon say the wrong distance
+          boards: reduced ? null : imperial ? { unitM: 1609.344, label: 'mi' } : { unitM: 1000, label: 'km' },
+          road,
         },
         view.caches,
       )
@@ -201,7 +211,7 @@ export function usePixelLoop(
       if (onCoachHead && coach) {
         const s = layout.cssPerArt
         const m = view.cameraM + (coach.x - layout.riderX) / PX_PER_M
-        onCoachHead({ x: layout.offsetX + (coach.x + 6) * s, y: (ROAD_BASE - roadHeight(world, m) + LANE.coach - 48) * s })
+        onCoachHead({ x: layout.offsetX + (coach.x + 6) * s, y: (ROAD_BASE - road.height(m) + LANE.coach - 48) * s })
       }
 
       const here = mix.t < 0.5 ? mix.a : mix.b

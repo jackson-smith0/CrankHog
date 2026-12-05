@@ -1,9 +1,20 @@
-import { cleanup, renderHook } from '@testing-library/react'
+import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { pixelLayout } from '@core/pixel-road'
+import { createWorld, pixelLayout, renderFrame, roadHeight, seedFromId, type SceneInput } from '@core/pixel-road'
+import type * as PixelRoadCore from '@core/pixel-road'
 import type { CrankHogBridge, EventMap } from '@shared/ipc/contract'
+import { EMPTY_FRAME, type LiveRide } from '@shared/live'
+import { liveStore } from '../../stores/live'
+import { rideStore } from '../../stores/ride'
 import { startWindowShown } from '../../stores/window-shown'
 import { pixelCacheSizes, releasePixelCaches, usePixelLoop } from './use-pixel-loop'
+
+// the real renderer, watched, so a test can read the scene each frame was drawn from
+vi.mock('@core/pixel-road', async (importOriginal) => {
+  const core = await importOriginal<typeof PixelRoadCore>()
+  return { ...core, renderFrame: vi.fn(core.renderFrame) }
+})
+const lastScene = (): SceneInput => vi.mocked(renderFrame).mock.calls.at(-1)![1]
 
 /** A bridge that only carries main's window.shown event, sent by the test. */
 function fakeBridge() {
@@ -45,13 +56,28 @@ beforeEach(() => {
       },
     )
   releasePixelCaches()
+  vi.mocked(renderFrame).mockClear()
 })
 afterEach(() => {
   cleanup()
   stopShown()
   vi.useRealTimers()
   vi.unstubAllGlobals()
+  rideStore.setState({ active: false, rideId: null, snapshot: null, plan: null })
+  liveStore.setState(EMPTY_FRAME, true)
 })
+
+/** The window in sight again (an earlier test may have left it hidden). */
+const inSight = () => {
+  fakeBridge()
+  stopShown = startWindowShown()
+}
+
+/** A ride under way, `distanceM` along. */
+const riding = (rideId: string, distanceM: number) =>
+  act(() => rideStore.setState({ active: true, rideId, snapshot: { state: 'riding', distanceM, movingS: distanceM / 8 } as LiveRide }))
+/** The trainer in SIM mode at a grade (null: ERG, no grade at all). */
+const simGrade = (gradePct: number | null) => act(() => liveStore.setState({ ...EMPTY_FRAME, trainer: { ...EMPTY_FRAME.trainer, rawGradePct: gradePct } }, true))
 
 const options = { ftpW: 250, coachHue: 160, reduced: false, onPlace: () => {} }
 
@@ -102,5 +128,58 @@ describe('the Pixel Road loop', () => {
     const hidden = canvas.frames()
     vi.advanceTimersByTime(3000)
     expect(canvas.frames()).toBe(hidden)
+  })
+
+  it('under Reduce Motion, holds the camera still and drops the distance boards as the ride rolls on', () => {
+    inSight()
+    riding('ride-still', 1000)
+    const canvas = fakeCanvas()
+    renderHook(() => usePixelLoop(canvas.ref, pixelLayout(600, 1), { ...options, reduced: true }))
+    vi.advanceTimersByTime(1000)
+    const held = lastScene().cameraM
+    expect(lastScene().boards).toBeNull()
+    riding('ride-still', 1100)
+    vi.advanceTimersByTime(3000)
+    expect(lastScene().cameraM).toBe(held)
+    expect(lastScene().boards).toBeNull()
+  })
+
+  it('with motion welcome, follows the ride with the distance boards', () => {
+    inSight()
+    riding('ride-moving', 1000)
+    const canvas = fakeCanvas()
+    renderHook(() => usePixelLoop(canvas.ref, pixelLayout(600, 1), options))
+    vi.advanceTimersByTime(500)
+    riding('ride-moving', 1030)
+    vi.advanceTimersByTime(3000)
+    expect(lastScene().cameraM).toBeCloseTo(1030, 0)
+    expect(lastScene().boards).not.toBeNull()
+  })
+
+  it('draws a SIM ride’s real grade as its road, flat under Reduce Motion, and the seed’s hills on a ride with no grade', () => {
+    inSight()
+    riding('ride-graded', 500)
+    simGrade(6)
+    const canvas = fakeCanvas()
+    const { rerender } = renderHook(({ reduced }) => usePixelLoop(canvas.ref, pixelLayout(600, 1), { ...options, reduced }), { initialProps: { reduced: false } })
+    vi.advanceTimersByTime(1000)
+    let { road, cameraM } = lastScene()
+    // up the road ahead and down behind, as a 6 % climb is, and steep enough to stand on
+    expect(road!.height(cameraM + 40)).toBeGreaterThan(0)
+    expect(road!.height(cameraM - 20)).toBeLessThan(0)
+    expect(road!.poseGradePct(cameraM)).toBeCloseTo(6, 4)
+
+    rerender({ reduced: true })
+    vi.advanceTimersByTime(1000)
+    ;({ road, cameraM } = lastScene())
+    for (let d = -30; d <= 70; d += 5) expect(road!.height(cameraM + d)).toBe(0)
+
+    // ERG: no grade, so the hills are the seed's
+    rerender({ reduced: false })
+    simGrade(null)
+    vi.advanceTimersByTime(1000)
+    ;({ road, cameraM } = lastScene())
+    const world = createWorld(seedFromId('ride-graded'))
+    for (let d = -30; d <= 70; d += 5) expect(road!.height(cameraM + d)).toBe(roadHeight(world, cameraM + d))
   })
 })

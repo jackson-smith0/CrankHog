@@ -13,6 +13,7 @@ import { Button } from '../../ui/Button'
 import { useReducedMotion } from '../../ui/use-reduced-motion'
 import { PixelBubble } from './PixelBubble'
 import { PixelHud } from './PixelHud'
+import { useBubblePlace } from './use-bubble-place'
 import { usePixelLoop, type Place } from './use-pixel-loop'
 
 // The Pixel Road: you, your coach and Sir Loin on an endless 16-bit road
@@ -67,7 +68,6 @@ export function PixelRoad({ switcher = null }: { switcher?: ReactNode }) {
 
 function Scene({ ftpW, coachHue, personaId, coachOn, muted }: { ftpW: number; coachHue: number; personaId: string; coachOn: boolean; muted: boolean }) {
   const wrap = useRef<HTMLDivElement>(null)
-  const bubble = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const reduced = useReducedMotion()
   const [layout, setLayout] = useState<PixelLayout | null>(null)
@@ -91,17 +91,8 @@ function Scene({ ftpW, coachHue, personaId, coachOn, muted }: { ftpW: number; co
     return () => ro.disconnect()
   }, [])
 
-  // the bubble rides over the coach's head, kept under the metric boxes and inside the panel
-  const onCoachHead = useCallback(
-    (head: { x: number; y: number }) => {
-      const b = bubble.current
-      if (!b || !layout) return
-      const left = Math.min(Math.max(8, head.x - 22), layout.cssW - b.offsetWidth - 8)
-      const top = Math.max(layout.hud.h * layout.cssPerArt + 6, head.y - b.offsetHeight - 10)
-      b.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`
-    },
-    [layout],
-  )
+  // the bubble rides over the coach's head, and a new one starts there
+  const { bubbleRef, onCoachHead } = useBubblePlace(layout)
   usePixelLoop(canvas, layout, { ftpW, coachHue, reduced, onPlace, onCoachHead })
 
   return (
@@ -121,7 +112,7 @@ function Scene({ ftpW, coachHue, personaId, coachOn, muted }: { ftpW: number; co
             data-testid="pixel-road"
           />
           <PixelHud layout={layout} place={place} />
-          <PixelBubble ref={bubble} personaId={personaId} coachOn={coachOn} muted={muted} />
+          <PixelBubble ref={bubbleRef} personaId={personaId} coachOn={coachOn} muted={muted} />
         </>
       )}
     </div>
