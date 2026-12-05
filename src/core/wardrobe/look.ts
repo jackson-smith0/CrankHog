@@ -16,21 +16,24 @@ export const SKIN = '#d6a483'
 export const GLOVES = '#17191e'
 
 export interface HelmetLook {
-  shape: 'road' | 'aero' | 'leather' | 'visor' | 'galea'
+  shape: 'road' | 'aero' | 'leather' | 'visor' | 'crested'
   shell: string
-  /** The stripe on a road helmet, the straps on a leather one, the visor's lens, the galea's trim. */
+  /** The stripe on a road helmet, the straps on a leather one, the visor's lens, the crested helm's rims. */
   trim: string
-  /** The galea's crest, front to back over the top. */
+  /** The crested helm's plume, front to back over the top. */
   crest?: string
   /** Dots of the trim colour all over the shell. */
   dots?: boolean
 }
 
 export interface JerseyLook {
-  pattern: 'plain' | 'band' | 'hoops' | 'sash' | 'dots' | 'lanes' | 'lorica'
+  /** cuirass is a bronze breastplate, sculpted like a chest, with bare arms. */
+  pattern: 'plain' | 'band' | 'hoops' | 'sash' | 'dots' | 'lanes' | 'cuirass'
   base: string
   /** The pattern's colours, in order (lanes use four: top to bottom, like the track). */
   trim: readonly string[]
+  /** A cape from the shoulders, streaming behind. */
+  cape?: string
 }
 
 export interface PantsLook {

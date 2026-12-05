@@ -39,7 +39,8 @@ const helmets: WardrobeItem<'helmet'>[] = [
   item('helmet', 'leather', 'Leather hairnet', { shape: 'leather', shell: '#6b3f22', trim: '#2a1a10' }, { kind: 'achievement', ids: ['ftp-test'] }),
   item('helmet', 'climber', "Climber's dots", { shape: 'road', shell: '#f5f3ec', trim: '#d7263d', dots: true }, { kind: 'month-goal', goal: 'climb' }),
   item('helmet', 'visor', 'Track visor', { shape: 'visor', shell: '#1b1d22', trim: '#3a8fd6' }, { kind: 'achievement', ids: ['wkg-4'] }),
-  item('helmet', 'galea', 'Centurion helm', { shape: 'galea', shell: BRONZE, trim: '#7a5a1e', crest: ROMAN_RED }, SPQR),
+  // a full-face bronze helm with an eye slot and nose guard, and a tall plume front to back
+  item('helmet', 'crested', 'Centurion helm', { shape: 'crested', shell: BRONZE, trim: '#7a5a1e', crest: ROMAN_RED }, SPQR),
 ]
 
 const jerseys: WardrobeItem<'jersey'>[] = [
@@ -50,7 +51,8 @@ const jerseys: WardrobeItem<'jersey'>[] = [
   item('jersey', 'dots', 'Polka dot', { pattern: 'dots', base: '#f5f3ec', trim: ['#d7263d'] }, { kind: 'month-goal', goal: 'climb' }),
   // the velodrome's four lines, top to bottom: stayers', sprinters', measurement, côte d'azur
   item('jersey', 'lanes', 'Track lines', { pattern: 'lanes', base: '#f2f2ee', trim: ['#1e59cd', '#e0383b', '#13213c', '#77c3ff'] }, { kind: 'month-goal', goal: 'time' }),
-  item('jersey', 'lorica', 'Breastplate', { pattern: 'lorica', base: '#a3a8b0', trim: ['#4b5058', BRONZE] }, SPQR),
+  // trims: the sculpting's shadow, then its shine
+  item('jersey', 'cuirass', 'Breastplate and cape', { pattern: 'cuirass', base: BRONZE, trim: ['#7a5a1e', '#e8c374'], cape: ROMAN_RED }, SPQR),
 ]
 
 const pants: WardrobeItem<'pants'>[] = [

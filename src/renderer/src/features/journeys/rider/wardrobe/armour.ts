@@ -1,8 +1,8 @@
 import * as THREE from 'three'
 import type { Look } from '@core/wardrobe'
 
-// Armour that's more than paint: bronze greaves down the shins, and the
-// breastplate's iron plates over the shoulders. Each piece is built where its
+// What's more than paint: bronze greaves down the shins, and the cape that
+// goes with the breastplate. Each piece is built where its
 // bone is in the rest pose and handed to that bone, so it moves with the body.
 
 export interface ArmourPiece {
@@ -14,6 +14,12 @@ export interface ArmourPiece {
 const KNEE = new THREE.Vector3(0.114, 0.542, -0.036)
 const ANKLE_Y = 0.1
 const SHOULDER = new THREE.Vector3(0.212, 1.455, -0.065)
+/**
+ * The cape, m: wide at the shoulders, wider at the hem. Down the back it stands `clear` off the body to miss the
+ * hips; `past` that share of its length (beyond the hips) it falls away by `drop`·(share − past)² toward the
+ * front of the rest pose, which on a rider leaning onto the bars is down, over the back of the bike.
+ */
+const CAPE = { top: 0.42, flare: 1.5, length: 0.95, swing: 0, clear: 0.06, past: 0.62, drop: 1.6 }
 
 export function buildArmour(look: Look): ArmourPiece[] {
   const out: ArmourPiece[] = []
@@ -33,20 +39,33 @@ export function buildArmour(look: Look): ArmourPiece[] {
       out.push({ bone: `calf_${s}`, mesh: g })
     }
   }
-  if (look.jersey.pattern === 'lorica') {
-    const iron = new THREE.MeshStandardMaterial({ color: look.jersey.base, roughness: 0.4, metalness: 0.45, side: THREE.DoubleSide })
-    for (const s of ['l', 'r'] as const) {
-      const sx = s === 'l' ? 1 : -1
-      const g = new THREE.Group()
-      // three overlapping bands curving over the top of the shoulder and down the upper arm
-      for (let i = 0; i < 3; i++) {
-        const band = new THREE.Mesh(new THREE.CylinderGeometry(0.068 - i * 0.004, 0.068 - i * 0.004, 0.05, 18, 1, true, 0, Math.PI), iron)
-        band.rotation.set(0, 0, Math.PI / 2)
-        band.position.set(sx * (SHOULDER.x - 0.035 + i * 0.04), SHOULDER.y + 0.005 - i * 0.008, SHOULDER.z + 0.005)
-        g.add(band)
-      }
-      out.push({ bone: `upperarm_${s}`, mesh: g })
+  if (look.jersey.cape) {
+    // pinned at the shoulders, lying along the back, then falling away behind the saddle
+    const geo = new THREE.PlaneGeometry(CAPE.top, CAPE.length, 8, 14)
+    const p = geo.getAttribute('position')
+    for (let i = 0; i < p.count; i++) {
+      const down = 0.5 - p.getY(i) / CAPE.length // 0 at the shoulders, 1 at the hem
+      const x = p.getX(i) * (1 + (CAPE.flare - 1) * down)
+      // folds that deepen toward the hem
+      const fall = down > CAPE.past ? CAPE.drop * (down - CAPE.past) ** 2 : 0
+      const z = Math.sin(x * 22 + down * 3) * 0.03 * down - CAPE.clear * Math.min(1, down / CAPE.past) + fall
+      p.setXYZ(i, x, -down * CAPE.length, z)
     }
+    geo.computeVertexNormals()
+    const cape = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: look.jersey.cape, roughness: 0.9, side: THREE.DoubleSide }))
+    cape.position.set(0, SHOULDER.y + 0.02, SHOULDER.z - 0.075)
+    cape.rotation.x = CAPE.swing
+    const g = new THREE.Group()
+    g.add(cape)
+    // the brass discs that pin it, on the front of each shoulder
+    const brass = new THREE.MeshStandardMaterial({ color: look.jersey.trim[1] ?? '#e8c374', roughness: 0.3, metalness: 0.5 })
+    for (const sx of [-1, 1]) {
+      const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.008, 16), brass)
+      pin.rotation.x = Math.PI / 2
+      pin.position.set(sx * 0.14, SHOULDER.y + 0.005, 0.085)
+      g.add(pin)
+    }
+    out.push({ bone: 'spine_03', mesh: g })
   }
   return out
 }

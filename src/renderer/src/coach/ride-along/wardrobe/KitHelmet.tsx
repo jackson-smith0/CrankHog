@@ -60,25 +60,31 @@ export function KitHelmet({ helmet }: { helmet: HelmetLook }) {
           <path d="M-13 -1 C-6 -4 4 -3.5 12.5 -1.5" stroke={trim} strokeWidth={2.8} />
         </g>
       )
-    case 'galea': {
-      // a bronze bowl with a neck guard and a cheek guard, and the crest front to back over the top: a fan of
-      // bristles on a curved holder that stands off the bowl on a post (centre (-1, -8), radii 11 to 17)
+    case 'crested': {
+      // a full-face bronze helm: the bowl comes down over the cheeks to the jaw, with an eye slot and a nose guard
+      // in front, a flare over the nape, and a tall plume front to back on a stalk (centre (-1, -8), radii 11 to 19)
       const crest = helmet.crest ?? trim
       return (
         <g data-part="helmet">
-          <path d="M-12 -1 L-18 3 L-17 5 L-10 2 Z" fill={trim} {...outline} />
-          <path d="M-1 -2 L5 -2 L4 9 L-1 7 Z" fill={shell} {...outline} />
-          <path d={DOME} fill={shell} {...outline} />
-          <path d="M-13 -0.5 C-6 -4 4 -3.5 13.4 -1" stroke={trim} strokeWidth={1.6} fill="none" />
-          <path d="M-1 -15.5 L-1 -19.5" stroke={trim} strokeWidth={1.6} />
-          <path d="M15.3 -15.6 A17.5 17.5 0 0 0 -17.6 -14 L-11.3 -11.8 A11 11 0 0 1 9 -12.6 Z" fill={crest} {...outline} />
-          <path d="M9 -12.6 A11 11 0 0 0 -11.3 -11.8" stroke={trim} strokeWidth={1.8} fill="none" />
+          <path d="M15.6 -15.5 A19 19 0 0 0 -19.5 -14.5 L-11.3 -11.8 A11 11 0 0 1 9 -12.6 Z" fill={crest} {...outline} />
           <g stroke="#0006" strokeWidth={0.6}>
-            {[30, 50, 70, 90, 110, 130, 150].map((a) => {
+            {[25, 42, 59, 76, 93, 110, 127, 144, 158].map((a) => {
               const r = (a * Math.PI) / 180
-              return <line key={a} x1={-1 + 12.5 * Math.cos(r)} y1={-8 - 12.5 * Math.sin(r)} x2={-1 + 16 * Math.cos(r)} y2={-8 - 16 * Math.sin(r)} />
+              return <line key={a} x1={-1 + 12 * Math.cos(r)} y1={-8 - 12 * Math.sin(r)} x2={-1 + 18 * Math.cos(r)} y2={-8 - 18 * Math.sin(r)} />
             })}
           </g>
+          <path d="M-2.5 -15 L-2.5 -19.5 L0.5 -19.5 L0.5 -15 Z" fill={trim} />
+          <path
+            d="M-13.5 1 C-14.5 -11 -6 -17 2 -16.6 C10 -16.2 15 -10 14.6 -1 L14 6 C13.6 10.5 11 13.5 6.5 14 L2.5 13.6 L1.5 7.5 L-3 6 L-8 9 L-12 12.5 L-15 11 Q-12.5 7 -13.5 1 Z"
+            fill={shell}
+            {...outline}
+          />
+          {/* the eye slot and the opening down the face, either side of the nose guard */}
+          <path d="M4.5 -4.2 Q9.5 -5.6 14.6 -4.4 L14.4 -1.2 L11 -1.4 L11.2 10.5 L9.2 10.6 L8.6 -1.2 Q6 -1.4 4.5 -2.2 Z" fill="#1b1d22" fillOpacity={0.85} />
+          {/* a raised brow and the rim along the cheek */}
+          <path d="M-12.5 -4 Q0 -8.5 14.4 -5.4" stroke={trim} strokeWidth={1.4} fill="none" />
+          <path d="M-13 3 Q-7 6 -3 5.6 L1.6 7.6 L2.8 13.4" stroke={trim} strokeWidth={1.2} fill="none" strokeLinejoin="round" />
+          <path d="M-6 -12 Q0 -14.6 7 -13" stroke="#e8c374" strokeWidth={1.4} fill="none" strokeLinecap="round" />
         </g>
       )
     }

@@ -48,6 +48,6 @@ describe('jerseyPatternAt', () => {
   })
 
   it('leaves the arms bare under a breastplate', () => {
-    expect(jerseyPatternAt({ x: 0.4, y: 1.45, z: 0 }, jersey('jersey.lorica'))).toBe(5)
+    expect(jerseyPatternAt({ x: 0.4, y: 1.45, z: 0 }, jersey('jersey.cuirass'))).toBe(5)
   })
 })

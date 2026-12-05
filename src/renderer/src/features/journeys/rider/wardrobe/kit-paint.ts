@@ -37,7 +37,12 @@ const DOT_R = 0.024
 const LANES = [1.37, 1.335, 1.3, 1.265]
 const LANE_HALF = 0.011
 const BAND = [1.25, 1.33] as const
-const LORICA_STEP = 0.055
+/** The cuirass's sculpting: the rim at the waist, the curve under the chest (y = PEC_Y - PEC_K x²), the belly's ridges. */
+const RIM = [0.985, 1.005] as const
+const PEC_Y = 1.34
+const PEC_K = 1.6
+const ABS = [1.12, 1.19]
+const LINE = 0.0055
 /** The jersey's colours, in the order the pattern indexes them: base, the trims, then skin (a bare arm under a breastplate). */
 export const PALETTE_SIZE = 6
 const SKIN_I = 5
@@ -65,14 +70,20 @@ export function jerseyPatternAt(p: { x: number; y: number; z: number }, j: Jerse
       const i = LANES.findIndex((y) => Math.abs(p.y - y) < LANE_HALF)
       return i < 0 ? 0 : i + 1
     }
-    case 'lorica':
-      if (Math.abs(p.x) > 0.25) return SKIN_I
-      if (!arm && Math.abs(p.x) < 0.014 && p.z > 0 && p.y < 1.42) return 2
-      return fract((p.y - 0.95) / LORICA_STEP) < 0.16 ? 1 : 0
+    case 'cuirass': {
+      if (Math.abs(p.x) > 0.23) return SKIN_I
+      if (p.y > RIM[0] && p.y < RIM[1]) return 1
+      if (p.z <= 0) return Math.abs(p.x) < 0.03 && p.y > 1.05 && p.y < 1.42 ? 2 : 0
+      const ax = Math.abs(p.x)
+      if (ax < 0.17 && Math.abs(p.y - (PEC_Y - PEC_K * p.x * p.x)) < LINE) return 1
+      if (ax < LINE && p.y > 1.05 && p.y < PEC_Y) return 1
+      if (ax < 0.09 && ABS.some((y) => Math.abs(p.y - y) < LINE * 0.8)) return 1
+      return 0
+    }
   }
 }
 
-const PATTERN_ID: Record<JerseyLook['pattern'], number> = { plain: 0, band: 1, hoops: 2, sash: 3, dots: 4, lanes: 5, lorica: 6 }
+const PATTERN_ID: Record<JerseyLook['pattern'], number> = { plain: 0, band: 1, hoops: 2, sash: 3, dots: 4, lanes: 5, cuirass: 6 }
 const f = (n: number) => n.toFixed(4)
 
 /** jerseyPatternAt, in GLSL. */
@@ -93,9 +104,14 @@ int kitIndex(vec3 p) {
     return 0;
   }
   if (uKitPattern == 6) {
-    if (abs(p.x) > 0.25) return ${SKIN_I};
-    if (!arm && abs(p.x) < 0.014 && p.z > 0.0 && p.y < 1.42) return 2;
-    return fract((p.y - 0.95) / ${f(LORICA_STEP)}) < 0.16 ? 1 : 0;
+    float ax = abs(p.x);
+    if (ax > 0.23) return ${SKIN_I};
+    if (p.y > ${f(RIM[0])} && p.y < ${f(RIM[1])}) return 1;
+    if (p.z <= 0.0) return (ax < 0.03 && p.y > 1.05 && p.y < 1.42) ? 2 : 0;
+    if (ax < 0.17 && abs(p.y - (${f(PEC_Y)} - ${f(PEC_K)} * p.x * p.x)) < ${f(LINE)}) return 1;
+    if (ax < ${f(LINE)} && p.y > 1.05 && p.y < ${f(PEC_Y)}) return 1;
+    if (ax < 0.09 && (${ABS.map((y) => `abs(p.y - ${f(y)}) < ${f(LINE * 0.8)}`).join(' || ')})) return 1;
+    return 0;
   }
   return 0;
 }

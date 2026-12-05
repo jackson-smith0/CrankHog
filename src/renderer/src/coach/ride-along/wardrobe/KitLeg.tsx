@@ -9,6 +9,8 @@ import { EDGE, EDGE_W } from './Edged'
 export type LegSide = 'near' | 'far'
 
 const LEG_W = 6.2
+/** The shine along bronze. */
+const GREAVE_LIGHT = '#e8c374'
 
 interface Layer {
   layer: keyof LegLayers
@@ -24,9 +26,21 @@ function layersFor(p: PantsLook): Layer[] {
     { layer: 'pants', colour: p.base, width: LEG_W + 0.6 },
   ]
   if (p.pattern === 'panel') out.push({ layer: 'pants', colour: p.trim, width: 2 })
-  out.push({ layer: 'sock', colour: p.socks, width: LEG_W - 0.4 })
+  if (p.pattern !== 'greaves') out.push({ layer: 'sock', colour: p.socks, width: LEG_W - 0.4 })
   if (p.pattern === 'knickers') out.push({ layer: 'sock', colour: p.trim, width: 1.4, dash: '1.6 2.2' })
-  if (p.pattern === 'greaves') out.push({ layer: 'greave', colour: EDGE, width: LEG_W + 1.6 + EDGE_W }, { layer: 'greave', colour: p.trim, width: LEG_W + 1.6 })
+  if (p.pattern === 'greaves') {
+    // sandal straps across the ankle, big bronze greaves with a light ridge down the shin, and a round knee guard
+    out.push(
+      { layer: 'sock', colour: SKIN, width: LEG_W - 0.4 },
+      { layer: 'sock', colour: p.socks, width: LEG_W - 0.2, dash: '1.3 1.1' },
+      { layer: 'greave', colour: EDGE, width: LEG_W + 3.4 + EDGE_W },
+      { layer: 'greave', colour: p.trim, width: LEG_W + 3.4 },
+      { layer: 'greave', colour: GREAVE_LIGHT, width: 1.4 },
+      { layer: 'knee', colour: EDGE, width: 9.4 + EDGE_W },
+      { layer: 'knee', colour: p.trim, width: 9.4 },
+      { layer: 'knee', colour: GREAVE_LIGHT, width: 3 },
+    )
+  }
   out.push({ layer: 'shoe', colour: EDGE, width: 4.2 + EDGE_W }, { layer: 'shoe', colour: p.pattern === 'greaves' ? p.socks : '#f1f1ee', width: 4.2 })
   return out
 }

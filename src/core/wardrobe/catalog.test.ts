@@ -31,7 +31,7 @@ describe('the wardrobe catalogue', () => {
 
   it('has exactly one Roman item per slot, all behind the one secret', () => {
     const roman = CATALOG.filter((i) => i.unlock.kind === 'secret')
-    expect(roman.map((i) => i.id).sort()).toEqual(['bike.chariot', 'helmet.galea', 'jersey.lorica', 'pants.greaves'])
+    expect(roman.map((i) => i.id).sort()).toEqual(['bike.chariot', 'helmet.crested', 'jersey.cuirass', 'pants.greaves'])
     for (const s of SLOTS) expect(roman.filter((i) => i.slot === s)).toHaveLength(1)
     for (const i of roman) expect(i.unlock).toEqual({ kind: 'secret', id: 'spqr' })
   })

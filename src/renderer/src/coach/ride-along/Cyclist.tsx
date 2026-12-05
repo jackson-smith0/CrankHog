@@ -6,6 +6,7 @@ import { KitBike } from './wardrobe/KitBike'
 import { KitHelmet } from './wardrobe/KitHelmet'
 import { KitLeg } from './wardrobe/KitLeg'
 import { KitTorso } from './wardrobe/KitTorso'
+import { RomanCape, RomanOver } from './wardrobe/RomanArmour'
 
 // A little cartoon cyclist for the ride-along: the same bike as the coach
 // caricatures, with a round head instead of a photo. The legs follow a
@@ -74,8 +75,10 @@ export function Cyclist({ jersey, head, cadence, height, label, testId, look }: 
       <svg {...svgProps} data-look="">
         <KitLeg side="far" pants={look.pants} crank={START + Math.PI} />
         <KitBike look={look.bike} />
+        <RomanCape jersey={look.jersey} />
         <KitTorso jersey={look.jersey} />
         <KitLeg side="near" pants={look.pants} crank={START} />
+        <RomanOver pants={look.pants} />
         <g transform={`translate(${HEAD.x} ${HEAD.y})`}>
           {head}
           <KitHelmet helmet={look.helmet} />

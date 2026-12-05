@@ -31,8 +31,10 @@ describe('legLayers', () => {
     expect(legLayers(a, 'bibs').pants).not.toContain(`${k.x.toFixed(2)} ${k.y.toFixed(2)}`)
   })
 
-  it('puts greaves only on greaves', () => {
+  it('puts greaves and a knee guard only on greaves', () => {
     expect(legLayers(a, 'greaves').greave).not.toBe('')
+    expect(legLayers(a, 'greaves').knee).toContain(`${k.x.toFixed(2)} ${k.y.toFixed(2)}`)
     expect(legLayers(a, 'tights').greave).toBe('')
+    expect(legLayers(a, 'tights').knee).toBe('')
   })
 })

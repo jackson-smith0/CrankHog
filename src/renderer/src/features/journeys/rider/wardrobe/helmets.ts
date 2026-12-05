@@ -95,43 +95,50 @@ export function buildHelmet(h: HelmetLook): THREE.Group {
       g.add(band)
       break
     }
-    case 'galea': {
+    case 'crested': {
+      // a full-face bronze helm: the bowl, a band round the eyes left open at the front (the eye slot), and the
+      // cheek pieces down to the jaw with a gap between them down the face; a nose guard; a flare over the nape
       const metal = bronze(h.shell)
+      metal.side = THREE.DoubleSide
       const edge = bronze(h.trim)
-      g.add(dome(metal, SHELL_R * 1.03))
-      // a neck guard flaring out at the back
-      const guard = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.16, 0.05, 24, 1, true, Math.PI * 0.62, Math.PI * 0.76), edge)
-      guard.material.side = THREE.DoubleSide
-      guard.scale.set(1, 1, 1.15)
-      guard.position.set(0, -0.012, -0.02)
-      // cheek guards down the sides of the face
-      for (const sx of [-1, 1]) {
-        const cheek = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.085, 0.06), metal)
-        cheek.position.set(sx * 0.122, -0.05, 0.035)
-        cheek.rotation.z = sx * 0.12
-        g.add(cheek)
+      const R = 0.128
+      const scale = new THREE.Vector3(1, 1.12, 1.18)
+      /** A piece of the sphere between polar angles t0..t1 (0 at the top), all the way round but for a gap of `gap` radians at the front (+Z). */
+      const piece = (t0: number, t1: number, gap: number) => {
+        const m = new THREE.Mesh(new THREE.SphereGeometry(R, 32, 10, Math.PI / 2 + gap / 2, Math.PI * 2 - gap, t0, t1 - t0), metal)
+        m.scale.copy(scale)
+        return m
       }
-      // the crest, front to back over the top: a curved holder standing off the bowl on a post, and a fan of
-      // red bristles along it. Turned a quarter about Y, the shape's +x runs to the back of the head, so the
-      // fan reaches lower behind than in front, where it stops short of the brow.
-      const [back, front] = [0.3, Math.PI - 0.62]
-      const arc = new THREE.Mesh(new THREE.TorusGeometry(0.135, 0.007, 6, 32, front - back), edge)
-      arc.rotation.set(0, Math.PI / 2, back)
-      arc.position.set(0, -0.005, -0.01)
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.04, 0.012), edge)
-      post.position.set(0, SHELL_R * 0.88 + 0.018, 0)
+      const BROW = Math.PI * 0.47
+      const EYES = Math.PI * 0.56
+      const JAW = Math.PI * 0.8
+      g.add(piece(0, BROW, 0), piece(BROW, EYES, 1.5), piece(EYES, JAW, 0.42))
+      // the brow ridge and the nose guard
+      const brow = new THREE.Mesh(new THREE.TorusGeometry(R * Math.sin(BROW) * 1.005, 0.006, 6, 40), edge)
+      brow.rotation.x = Math.PI / 2
+      brow.scale.set(scale.x, scale.z, 1)
+      brow.position.y = R * Math.cos(BROW) * scale.y
+      const nose = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.07, 0.01), metal)
+      nose.position.set(0, R * Math.cos(EYES) * scale.y - 0.012, R * scale.z * 0.985)
+      // the flare over the nape
+      const nape = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.95, R * 1.15, 0.05, 24, 1, true, Math.PI * 0.7, Math.PI * 0.6), metal)
+      nape.position.set(0, R * Math.cos(JAW) * scale.y - 0.01, -0.01)
+      nape.scale.set(1, 1, 1.12)
+      // the plume, front to back over the top: a stalk off the crown and a tall fan of red bristles. Turned a
+      // quarter about Y, the shape's +x runs to the back of the head, so the fan sweeps lower behind than in front.
+      const [back, front] = [0.18, Math.PI - 0.55]
+      const stalk = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.05, 0.05), edge)
+      stalk.position.set(0, R * scale.y + 0.012, 0)
       const fan = new THREE.Shape()
-      fan.absarc(0, 0, 0.215, back, front, false)
-      fan.absarc(0, 0, 0.14, front, back, true)
+      fan.absarc(0, 0, 0.25, back, front, false)
+      fan.absarc(0, 0, 0.15, front, back, true)
       fan.closePath()
-      const fanGeo = new THREE.ExtrudeGeometry(fan, { depth: 0.04, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.008, bevelSegments: 2, curveSegments: 24 })
-      fanGeo.translate(0, 0, -0.02)
+      const fanGeo = new THREE.ExtrudeGeometry(fan, { depth: 0.045, bevelEnabled: true, bevelSize: 0.01, bevelThickness: 0.01, bevelSegments: 2, curveSegments: 24 })
+      fanGeo.translate(0, 0, -0.0225)
       const crest = new THREE.Mesh(fanGeo, new THREE.MeshStandardMaterial({ color: h.crest ?? h.trim, roughness: 0.95 }))
-      // its extrusion is the crest's width
       crest.rotation.y = Math.PI / 2
-      crest.position.set(0, -0.005, -0.01)
-      g.add(post)
-      g.add(guard, arc, crest)
+      crest.position.set(0, 0.01, -0.01)
+      g.add(brow, nose, nape, stalk, crest)
       break
     }
   }

@@ -131,8 +131,8 @@ const OUTFITS: { title: string; outfit: Outfit; photo?: boolean }[] = [
   { title: 'Time trial', outfit: { helmet: 'helmet.aero', jersey: 'jersey.lanes', pants: 'pants.tights', bike: 'bike.tt' } },
   { title: 'Track sprinter', outfit: { helmet: 'helmet.visor', jersey: 'jersey.hoops', pants: 'pants.panel', bike: 'bike.track' }, photo: true },
   { title: 'Retro', outfit: { helmet: 'helmet.leather', jersey: 'jersey.sash', pants: 'pants.knickers', bike: 'bike.steel' } },
-  { title: 'The Roman set', outfit: { helmet: 'helmet.galea', jersey: 'jersey.lorica', pants: 'pants.greaves', bike: 'bike.chariot' } },
-  { title: 'The Roman set, with a photo', outfit: { helmet: 'helmet.galea', jersey: 'jersey.lorica', pants: 'pants.greaves', bike: 'bike.chariot' }, photo: true },
+  { title: 'The Roman set', outfit: { helmet: 'helmet.crested', jersey: 'jersey.cuirass', pants: 'pants.greaves', bike: 'bike.chariot' } },
+  { title: 'The Roman set, with a photo', outfit: { helmet: 'helmet.crested', jersey: 'jersey.cuirass', pants: 'pants.greaves', bike: 'bike.chariot' }, photo: true },
 ]
 
 const itemOutfit = (i: WardrobeItem): Outfit => ({ ...DEFAULT_OUTFIT, [i.slot]: i.id })

@@ -43,6 +43,8 @@ export interface LegLayers {
   sock: string
   /** The greaves' bronze down the shin, or '' when there are none. */
   greave: string
+  /** A dot at the knee (drawn with a fat round cap) for the greaves' knee guard, or ''. */
+  knee: string
   shoe: string
 }
 
@@ -55,12 +57,14 @@ export function legLayers(a: number, pattern: PantsLook['pattern']): LegLayers {
   const k = knee(HIP, foot, THIGH, SHIN)
   const reach = PANTS_REACH[pattern]
   const pants = reach < 0 ? `M${pt(HIP)} L${pt(lerp(HIP, k, 1 + reach))}` : `M${pt(HIP)} L${pt(k)} L${pt(lerp(k, foot, reach))}`
-  const sockFrom = pattern === 'knickers' ? 0.22 : pattern === 'greaves' ? 0.84 : 0.74
+  const sockFrom = pattern === 'knickers' ? 0.22 : pattern === 'greaves' ? 0.8 : 0.74
+  const roman = pattern === 'greaves'
   return {
     leg: `M${pt(HIP)} L${pt(k)} L${pt(foot)}`,
     pants,
     sock: `M${pt(lerp(k, foot, sockFrom))} L${pt(lerp(k, foot, 0.94))}`,
-    greave: pattern === 'greaves' ? `M${pt(lerp(k, foot, -0.06))} L${pt(lerp(k, foot, 0.8))}` : '',
+    greave: roman ? `M${pt(lerp(k, foot, 0.06))} L${pt(lerp(k, foot, 0.78))}` : '',
+    knee: roman ? `M${pt(k)} L${pt({ x: k.x + 0.01, y: k.y })}` : '',
     shoe: `M${pt({ x: foot.x - 2.5, y: foot.y })} L${pt({ x: foot.x + 3.5, y: foot.y + 0.4 })}`,
   }
 }
