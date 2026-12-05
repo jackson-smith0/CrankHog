@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from 'react'
-import { SKIN, type JerseyLook } from '@core/wardrobe'
-import { ELBOW, HAND, HIP, SHOULDER, pt } from '../cyclist-geometry'
+import { GLOVES, SKIN, type JerseyLook } from '@core/wardrobe'
+import { ELBOW, HAND, HIP, SHOULDER, lerp, pt } from '../cyclist-geometry'
 import { EDGE, EDGE_W, Edged } from './Edged'
 
 // The jersey: the torso as a capsule from hip to shoulder, the pattern drawn
@@ -59,6 +59,7 @@ export function KitTorso({ jersey }: { jersey: JerseyLook }) {
       </g>
       {/* the arm: a sleeve to the elbow (bare under a breastplate, with a plate over the shoulder), then the forearm */}
       <Edged d={`M${pt(ELBOW)} L${pt(HAND)}`} colour={SKIN} width={4.6} part="forearm" />
+      {!roman && <path d={`M${pt(lerp(ELBOW, HAND, 0.72))} L${pt(HAND)}`} stroke={GLOVES} strokeWidth={4.8} strokeLinecap="round" data-part="glove" />}
       <Edged d={`M${pt(SHOULDER)} L${pt(ELBOW)}`} colour={roman ? SKIN : jersey.base} width={5.5} part="sleeve" />
       {roman && <Edged d={`M${SHOULDER.x - 4} ${SHOULDER.y - 3} Q${SHOULDER.x + 4} ${SHOULDER.y - 4} ${SHOULDER.x + 6} ${SHOULDER.y + 5}`} colour={jersey.base} width={4} part="pauldron" />}
     </g>

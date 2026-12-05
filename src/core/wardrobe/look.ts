@@ -12,13 +12,15 @@ export const ACCENT = 'accent'
 
 /** The rider's skin, the same on both riders (not part of the wardrobe). */
 export const SKIN = '#d6a483'
+/** Mitts, the same with every kit (bare hands under armour). */
+export const GLOVES = '#17191e'
 
 export interface HelmetLook {
   shape: 'road' | 'aero' | 'leather' | 'visor' | 'galea'
   shell: string
   /** The stripe on a road helmet, the straps on a leather one, the visor's lens, the galea's trim. */
   trim: string
-  /** The galea's crest, side to side over the top. */
+  /** The galea's crest, front to back over the top. */
   crest?: string
   /** Dots of the trim colour all over the shell. */
   dots?: boolean

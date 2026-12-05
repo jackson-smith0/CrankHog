@@ -60,18 +60,27 @@ export function KitHelmet({ helmet }: { helmet: HelmetLook }) {
           <path d="M-13 -1 C-6 -4 4 -3.5 12.5 -1.5" stroke={trim} strokeWidth={2.8} />
         </g>
       )
-    case 'galea':
-      // a bronze bowl with a neck guard, a cheek guard, and the crest side to side over the top (seen edge-on)
+    case 'galea': {
+      // a bronze bowl with a neck guard and a cheek guard, and the crest front to back over the top: a fan of
+      // bristles on a curved holder that stands off the bowl on a post (centre (-1, -8), radii 11 to 17)
+      const crest = helmet.crest ?? trim
       return (
         <g data-part="helmet">
           <path d="M-12 -1 L-18 3 L-17 5 L-10 2 Z" fill={trim} {...outline} />
           <path d="M-1 -2 L5 -2 L4 9 L-1 7 Z" fill={shell} {...outline} />
           <path d={DOME} fill={shell} {...outline} />
           <path d="M-13 -0.5 C-6 -4 4 -3.5 13.4 -1" stroke={trim} strokeWidth={1.6} fill="none" />
-          <path d="M-1 -15.5 L1 -15.5 L1.2 -18 L-1.2 -18 Z" fill={trim} />
-          <path d="M0 -17 C-4.5 -19 -5.5 -29 0 -33 C5.5 -29 4.5 -19 0 -17 Z" fill={helmet.crest ?? trim} {...outline} />
-          <path d="M0 -18 L0 -32 M-2 -19 L-3 -29 M2 -19 L3 -29" stroke="#0005" strokeWidth={0.7} />
+          <path d="M-1 -15.5 L-1 -19.5" stroke={trim} strokeWidth={1.6} />
+          <path d="M15.3 -15.6 A17.5 17.5 0 0 0 -17.6 -14 L-11.3 -11.8 A11 11 0 0 1 9 -12.6 Z" fill={crest} {...outline} />
+          <path d="M9 -12.6 A11 11 0 0 0 -11.3 -11.8" stroke={trim} strokeWidth={1.8} fill="none" />
+          <g stroke="#0006" strokeWidth={0.6}>
+            {[30, 50, 70, 90, 110, 130, 150].map((a) => {
+              const r = (a * Math.PI) / 180
+              return <line key={a} x1={-1 + 12.5 * Math.cos(r)} y1={-8 - 12.5 * Math.sin(r)} x2={-1 + 16 * Math.cos(r)} y2={-8 - 16 * Math.sin(r)} />
+            })}
+          </g>
         </g>
       )
+    }
   }
 }
