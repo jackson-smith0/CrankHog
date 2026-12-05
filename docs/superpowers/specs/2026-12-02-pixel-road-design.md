@@ -6,6 +6,10 @@ Ray's 3D ride view (upstream raytfitzgerald/CrankHog PR 97) puts the rider on a 
 
 The look was settled on a live mockup before any app code (three rounds: era and palette, then city and weather, then night and the metric boxes). This document records what was decided, so the build can be planned and reviewed against it.
 
+## Update, 5 December 2026: it replaces the 2D ride-along
+
+At the rider's request the Pixel Road is now the ride screen's only 2D view: the old flat ride-along (`RideAlong.tsx`, `Scenery.tsx`, `KmBoard.tsx`, Sir Loin's verge trot) is gone. It takes over the stored value `journeys.view` `'road'`, so the separate `journeys.pixel` flag described below was dropped before it shipped. The coach's lines moved into a 16-bit speech bubble over their sprite; caricature coaches keep saying theirs in the cue banner with their talking heads.
+
 ## Decisions with the rider
 
 - **16-bit.** 216 art pixels tall, integer-scaled with `image-rendering: pixelated`. About 32 colours per biome, dithered sky bands, six parallax layers (sky, far range, mid range, tree line, roadside, foreground). Outlined sprites about 42 px tall, 8 pedal frames.
@@ -15,7 +19,7 @@ The look was settled on a live mockup before any app code (three rounds: era and
 - **Day or night from the real clock.** After today's sunset and before sunrise, computed for the main city of the rider's time zone (no location permission), every biome is at night: moon and stars, lit windows, street lamps, the lighthouse beam, moonlight on water, a front and rear light on the bikes. By day every biome has its sun. A sunset or sunrise during a ride fades over about two minutes.
 - **Hills are just for looks.** The road always rolls with the generated world; the view never touches the trainer. The metrics show the ride's real grade; the drawn slope only drives the riders' tilt and standing pose.
 - **Metrics as floating boxes** in the sky: rounded, translucent, separate. They never overlap the riders, which a pure layout function and an exhaustive test guarantee. The watts box takes the colour of the rider's Coggan power zone (BRAND.md Night zone steps), with the number in white and the zone named beside it.
-- **The rest of the ride page is unchanged.** Pixel Road is one more tab in the panel at the top (with Ride-along, Map and 3D). The tiles, workout chart, HUD grid and controls below stay as they are.
+- **The rest of the ride page is unchanged.** Pixel Road is a tab in the panel at the top (first beside the old ride-along, Map and 3D; since 5 December, in its place). The tiles, workout chart, HUD grid and controls below stay as they are.
 
 ## Approaches considered
 

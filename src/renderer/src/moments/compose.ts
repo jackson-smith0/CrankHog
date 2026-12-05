@@ -1,5 +1,5 @@
 // A ride moment as an image: the window is captured as it looks right now,
-// then the parts of the ride screen marked data-snap (the ride-along with the
+// then the parts of the ride screen marked data-snap (the Pixel Road with the
 // coach's bubble, the big tiles, the chart) are cut out and stacked under a
 // title, leaving out banners and the small tiles. Controls inside a section
 // (data-snap-hide) are trimmed off when they sit along its bottom edge, or

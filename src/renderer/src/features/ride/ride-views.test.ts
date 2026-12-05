@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canExpand, chosenView, panelViews, realMapAllowed, shownView } from './ride-views'
+import { canExpand, panelViews, realMapAllowed, shownView, VIEW_LABELS } from './ride-views'
 
 describe('ride panel views', () => {
   it('gives famous journeys the real map, and imported routes only when asked', () => {
@@ -9,12 +9,12 @@ describe('ride panel views', () => {
     expect(realMapAllowed('off', 'stelvio')).toBe(false)
   })
 
-  it('offers 3D first when the real map is on, then the map, then the coach’s 2D road and the Pixel Road', () => {
-    expect(panelViews({ rideAlong: true, journey: true, tiles: true })).toEqual(['3d', 'map', 'road', 'pixel'])
-    expect(panelViews({ rideAlong: true, journey: true, tiles: false })).toEqual(['map', 'road', 'pixel'])
+  it('offers 3D first when the real map is on, then the map, then the Pixel Road', () => {
+    expect(panelViews({ rideAlong: true, journey: true, tiles: true })).toEqual(['3d', 'map', 'road'])
+    expect(panelViews({ rideAlong: true, journey: true, tiles: false })).toEqual(['map', 'road'])
     expect(panelViews({ rideAlong: false, journey: true, tiles: true })).toEqual(['3d', 'map'])
-    // no journey: the ride-along and the Pixel Road, or nothing at all
-    expect(panelViews({ rideAlong: true, journey: false, tiles: true })).toEqual(['road', 'pixel'])
+    // no journey: the Pixel Road, or nothing at all
+    expect(panelViews({ rideAlong: true, journey: false, tiles: true })).toEqual(['road'])
     expect(panelViews({ rideAlong: false, journey: false, tiles: false })).toEqual([])
   })
 
@@ -30,17 +30,9 @@ describe('ride panel views', () => {
     expect(shownView('map', [])).toBeNull()
   })
 
-  it('shows the Pixel Road only when chosen, and falls back to the coach’s road', () => {
-    expect(shownView('pixel', ['road', 'pixel', 'map', '3d'])).toBe('pixel')
-    expect(shownView('pixel', ['map', '3d'])).toBe('3d')
-    // it never stands in for another choice
-    for (const v of ['road', 'map', '3d'] as const) expect(shownView(v, ['road', 'pixel', 'map', '3d'])).toBe(v)
-    expect(shownView('3d', ['road', 'pixel'])).toBe('road')
-  })
-
-  it('reads the Pixel Road from its own setting', () => {
-    expect(chosenView({ view: '3d', pixel: true })).toBe('pixel')
-    expect(chosenView({ view: 'map', pixel: false })).toBe('map')
+  it('calls the 2D view the Pixel Road, which replaced the old flat ride-along under the same stored value', () => {
+    expect(VIEW_LABELS.road.label).toBe('Pixel road')
+    expect(shownView('road', ['3d', 'map', 'road'])).toBe('road')
   })
 
   it('opens the whole window only on the real map, so Real map off never downloads it', () => {
@@ -49,6 +41,5 @@ describe('ride panel views', () => {
     expect(canExpand('map', ['map', 'road'])).toBe(false)
     expect(canExpand('road', ['3d', 'map', 'road'])).toBe(false)
     expect(canExpand(null, [])).toBe(false)
-    expect(canExpand('pixel', ['3d', 'map', 'road', 'pixel'])).toBe(false)
   })
 })

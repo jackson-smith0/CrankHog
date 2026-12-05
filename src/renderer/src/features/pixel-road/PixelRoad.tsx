@@ -3,7 +3,7 @@ import { ChevronDown, ChevronUp, Volume2, VolumeX } from 'lucide-react'
 import { ART_H, pixelLayout, type PixelLayout } from '@core/pixel-road'
 import { avatarHue } from '../../coach/avatar'
 import { useCoachPack } from '../../coach/custom'
-import { GapReadout } from '../../coach/ride-along/RideAlong'
+import { GapReadout } from '../../coach/ride-along/GapReadout'
 import { useCoachTalk } from '../../coach/talk'
 import { useFtp } from '../../db/use-athlete'
 import { getRuntime } from '../../runtime/composition'
@@ -11,13 +11,15 @@ import { useRide } from '../../stores/ride'
 import { patchSettings, settingsStore, useSettings } from '../../stores/settings'
 import { Button } from '../../ui/Button'
 import { useReducedMotion } from '../../ui/use-reduced-motion'
+import { PixelBubble } from './PixelBubble'
 import { PixelHud } from './PixelHud'
 import { usePixelLoop, type Place } from './use-pixel-loop'
 
 // The Pixel Road: you, your coach and Sir Loin on an endless 16-bit road
 // through five biomes, under weather from the ride's seed and the sky your own
-// clock says it is. It shares the ride-along's race and its fold, and like it
-// never touches the trainer: the hills are drawn for looks.
+// clock says it is. It is the ride screen's 2D view: the coach rides along and
+// says their lines in a speech bubble, and like the rest of the panel it never
+// touches the trainer: the hills are drawn for looks.
 
 const toggleMute = () => getRuntime().rides.command({ type: 'muteCoach' })
 
@@ -41,7 +43,7 @@ export function PixelRoad({ switcher = null }: { switcher?: ReactNode }) {
         </div>
         <div className="flex items-center gap-1" data-snap-hide>
           {coachOn && riding && (
-            <Button size="sm" variant="ghost" onClick={toggleMute} aria-pressed={muted} title={muted ? 'Muted for this ride. Press again, or C, to unmute.' : 'Mute the coach for this ride (C)'}>
+            <Button size="sm" variant="ghost" onClick={toggleMute} aria-pressed={muted} data-testid="pixel-road-mute" title={muted ? 'Muted for this ride. Press again, or C, to unmute.' : 'Mute the coach for this ride (C)'}>
               {muted ? <VolumeX className="size-3.5" /> : <Volume2 className="size-3.5" />}
               Mute coach
             </Button>
@@ -58,13 +60,14 @@ export function PixelRoad({ switcher = null }: { switcher?: ReactNode }) {
           </Button>
         </div>
       </div>
-      {mode === 'open' && <Scene ftpW={ftpW} coachHue={avatarHue(meta.id)} />}
+      {mode === 'open' && <Scene ftpW={ftpW} coachHue={avatarHue(meta.id)} personaId={meta.id} coachOn={coachOn} muted={muted} />}
     </section>
   )
 }
 
-function Scene({ ftpW, coachHue }: { ftpW: number; coachHue: number }) {
+function Scene({ ftpW, coachHue, personaId, coachOn, muted }: { ftpW: number; coachHue: number; personaId: string; coachOn: boolean; muted: boolean }) {
   const wrap = useRef<HTMLDivElement>(null)
+  const bubble = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const reduced = useReducedMotion()
   const [layout, setLayout] = useState<PixelLayout | null>(null)
@@ -88,7 +91,18 @@ function Scene({ ftpW, coachHue }: { ftpW: number; coachHue: number }) {
     return () => ro.disconnect()
   }, [])
 
-  usePixelLoop(canvas, layout, { ftpW, coachHue, reduced, onPlace })
+  // the bubble rides over the coach's head, kept under the metric boxes and inside the panel
+  const onCoachHead = useCallback(
+    (head: { x: number; y: number }) => {
+      const b = bubble.current
+      if (!b || !layout) return
+      const left = Math.min(Math.max(8, head.x - 22), layout.cssW - b.offsetWidth - 8)
+      const top = Math.max(layout.hud.h * layout.cssPerArt + 6, head.y - b.offsetHeight - 10)
+      b.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`
+    },
+    [layout],
+  )
+  usePixelLoop(canvas, layout, { ftpW, coachHue, reduced, onPlace, onCoachHead })
 
   return (
     <div ref={wrap} className="relative overflow-hidden rounded-b-2xl" style={{ height: layout ? layout.cssH : 216 }}>
@@ -104,6 +118,7 @@ function Scene({ ftpW, coachHue }: { ftpW: number; coachHue: number }) {
             data-testid="pixel-road"
           />
           <PixelHud layout={layout} place={place} />
+          <PixelBubble ref={bubble} personaId={personaId} coachOn={coachOn} muted={muted} />
         </>
       )}
     </div>

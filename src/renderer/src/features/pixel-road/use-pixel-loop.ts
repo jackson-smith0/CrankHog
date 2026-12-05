@@ -23,6 +23,9 @@ import {
   weatherNow,
   weatherTimeline,
   PX_PER_M,
+  LANE,
+  ROAD_BASE,
+  roadHeight,
   type CastInput,
   type CastKind,
   type PixelLayout,
@@ -86,9 +89,9 @@ function clockNight(): number {
 export function usePixelLoop(
   canvas: RefObject<HTMLCanvasElement | null>,
   layout: PixelLayout | null,
-  o: { ftpW: number; coachHue: number; reduced: boolean; onPlace: (p: Place) => void },
+  o: { ftpW: number; coachHue: number; reduced: boolean; onPlace: (p: Place) => void; onCoachHead?: (head: { x: number; y: number }) => void },
 ): void {
-  const { ftpW, coachHue, reduced, onPlace } = o
+  const { ftpW, coachHue, reduced, onPlace, onCoachHead } = o
   useEffect(() => {
     const el = canvas.current
     if (!el || !layout) return
@@ -173,6 +176,14 @@ export function usePixelLoop(
       )
       ctx.putImageData(image, 0, 0)
 
+      // where the coach's head is on screen, in CSS px, for their speech bubble to ride over
+      const coach = cast.find((c) => c.kind === 'coach')
+      if (onCoachHead && coach) {
+        const s = layout.cssPerArt
+        const m = view.cameraM + (coach.x - layout.riderX) / PX_PER_M
+        onCoachHead({ x: (coach.x + 6) * s, y: (ROAD_BASE - roadHeight(world, m) + LANE.coach - 48) * s })
+      }
+
       const here = mix.t < 0.5 ? mix.a : mix.b
       const place = `${here}|${describeWeather(weather)}`
       if (place !== lastPlace) {
@@ -207,5 +218,5 @@ export function usePixelLoop(
       if (timer) clearInterval(timer)
       clearInterval(races)
     }
-  }, [canvas, layout, ftpW, coachHue, reduced, onPlace])
+  }, [canvas, layout, ftpW, coachHue, reduced, onPlace, onCoachHead])
 }

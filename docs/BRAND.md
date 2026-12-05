@@ -205,9 +205,8 @@ mean he had noticed. He has no FTP and has never been tested.
   that wanders either side of your FTP, so the lead changes hands. He can't get
   more than 450 m clear (past that he stops and waits, visibly) and he can't be
   dropped for good (he chases, and he's quicker when he's cross). The gap reads
-  out over the road ahead, and he rides into the ride-along scene whenever the
-  race comes back within 70 m.
-- **The verge behind the ride-along,** on foot, getting overtaken (`HogVerge`).
+  out over the road ahead, and he rides into the Pixel Road whenever the race
+  comes back within 70 m.
 - **Cranked, on Home.** The one secret: click him on the velodrome and he laps
   faster, keep clicking and he winds up into a blur, and then the two wolves
   come out (`src/core/mascot/crank.ts`, `TwoWolves`). Stop and he winds back
@@ -231,15 +230,15 @@ while he waits is the better joke.
 | `cruise`, `wheelie`, `tumble` | nothing in particular |
 
 Stunts come in two kinds. **Passing** ones put him on a bike and move him left to
-right, past you; they reuse the ride-along `Cyclist` under a transform, so a
+right, past you; they reuse the little `Cyclist` under a transform, so a
 wheelie is the whole bike rotated about its rear hub and there is still only one
 bike in the codebase. **Roadside** ones are things you ride past, so they drift
 the other way, and they're drawn in `HogRider`.
 
 **Drawing him.** `src/renderer/src/brand/hog/`: `HogHead` is a head round
 (0, 0) at radius 12, so it drops into anything that takes a head — including the
-ride-along `Cyclist`, which is how he gets a bike and pedalling legs for free.
-`HogTrot` is the four-legged version.
+stunts' `Cyclist`, which is how he gets a bike and pedalling legs for free. On
+the Pixel Road he is a sprite instead, drawn in core (see below).
 
 **Rules:**
 - **His colours are fixed in both themes,** like the logo: Hog `#e9a2ab`, its
@@ -251,42 +250,19 @@ ride-along `Cyclist`, which is how he gets a bike and pedalling legs for free.
   of.** He is an athlete who happens to be a pig. No bacon, no ham, no dinner.
   There's a test.
 - **He moves only when motion is welcome.** Reduce Motion stops the stunt
-  animations (the line still arrives, as a status message) and drops the verge
-  trot entirely.
+  animations (the line still arrives, as a status message), and the Pixel Road
+  holds him still with the rest of the scene.
 - **He never competes with a number.** The race reads out as a line of text over
   the elevation strip, not as a tile in the metrics grid. The ride screen is
   still the product.
 
-## The ride-along scene
-
-The one place in the app that draws a world rather than measuring one. It sits
-on every ride screen, so it has to stay quiet.
-
-**Depth is the whole trick.** Four layers, each drifting at its own speed off
-the same road distance: hills on the horizon, then trees, poles, a barn and a
-field of hogs, then the fence, then the road. Each layer is one wide tile
-repeated and slid with a transform, so a frame costs a handful of style writes
-however long the ride is (`Scenery.tsx`).
-
-**It is drawn in theme tokens, several steps back from the ink** — `panel-3`,
-`line`, `line-strong`. Scenery never uses a brand constant, a status colour or
-a data colour: the only things in the scene allowed to be saturated are the
-riders. Sir Loin is the only pink thing on screen.
-
-**One piece of it carries a real number.** A distance board goes past every
-kilometre (or mile), counting the ride's own distance in the rider's units
-(`KmBoard.tsx`). Scenery that lies about the ride would be worse than no
-scenery.
-
-**Reduce Motion stops all of it:** the layers hold still and the distance
-boards don't appear.
-
 ## The Pixel Road
 
-A second world, by choice: a tab beside the ride-along that draws the ride as a
-16-bit side-scroller (`src/core/pixel-road/`). It is the one place the app is
-allowed to play, and it says so by looking like a game, not like CrankHog's
-instrument panel. The rules of the ride-along scene don't carry over; these do.
+The ride screen's 2D view, the one place in the app that draws a world rather
+than measuring one: the ride as a 16-bit side-scroller (`src/core/pixel-road/`).
+It replaced the quiet, token-drawn ride-along in December 2026. It is the one
+place the app is allowed to play, and it says so by looking like a game, not
+like CrankHog's instrument panel. These are its rules.
 
 - **Full colour, on purpose.** Each of the five biomes (meadow, mountains,
   canyon, coast, city) has its own hand-picked palette of about 32 colours, by
@@ -311,11 +287,16 @@ instrument panel. The rules of the ride-along scene don't carry over; these do.
   proves it at every size). They keep the night steps in both themes, like the
   mini-HUD, because they sit on a full-colour scene. The watts box takes its
   power zone's colour; the number stays in ink and the zone is named beside it.
+- **The coach talks in a speech bubble** over their sprite, drawn like a
+  16-bit game's: square, a notched two-pixel Night outline and a stepped tail,
+  in the night colours in both themes. Workout cues, notices and safety prompts
+  stay in the cue banner, and so do a caricature coach's lines, which they say
+  there with their own talking head.
 - **Reduce Motion freezes it** to a still that updates once a second.
 
 ## Imagery
 
-- **No stock photos, no illustrations of people, no generated art.** The interface is type, numbers and charts. The ride-along scene and the Pixel Road are drawn, not photographic, and have no people in them — the only figures are the coaches, the rider and the hog.
+- **No stock photos, no illustrations of people, no generated art.** The interface is type, numbers and charts. The Pixel Road is drawn, not photographic, and has no people in it — the only figures are the coaches, the rider and the hog.
 - **The exceptions are Sir Loin,** who is drawn, **and Bibi and The Donald:** photo heads on a cartoon bike.
   - Only public-domain or openly licensed photos, approved file by file.
   - Cut to the head, never distorted.
